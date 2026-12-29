@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Cosmic Researcher</title>
+<meta name="claude:search" content="Cosmic Researcher, a first-person space exploration game. You are a Cosmidi, a glowing legless nebula blob with floating hands. Fly from a mothership to random planets, scan alien plants, creatures and places, get back before the ship leaves, and spend coins on upgrades, powers and weapons. Hand-driven movement like Gorilla Tag in VR, or mouse and keyboard.">
+<meta name="viewport" content="width=device-width, initial-scale=1, user-scalable=no">
+<style>
+@font-face { font-family: Fredoka; src: url(fonts/fredoka.woff2) format('woff2'); font-weight: 300 700; font-display: swap; }
+* { box-sizing: border-box; } [hidden] { display: none !important; }
+html, body { margin: 0; height: 100%; overflow: hidden; background: #0a0720; color: #f2eeff; font: 500 17px/1.45 Fredoka, 'Trebuchet MS', sans-serif; color-scheme: dark; user-select: none; -webkit-user-select: none; touch-action: none; }
+#view { position: fixed; inset: 0; width: 100%; height: 100%; display: block; outline: none; }
+#start { position: fixed; inset: 0; display: grid; align-content: center; justify-items: start; gap: 18px; padding: 5vh 6vw; background: linear-gradient(90deg, rgba(10,7,32,.86) 0, rgba(10,7,32,.55) 38%, transparent 66%); }
+h1 { margin: 0; font-weight: 700; font-size: clamp(44px, 8.4vw, 116px); line-height: .92; letter-spacing: -.02em; max-width: 7ch; text-wrap: balance; }
+#start p { margin: 0; max-width: 40ch; color: #d6ceff; font-size: 19px; }
+#start small { font-size: 15px; color: #b3a9dc; max-width: 44ch; }
+#track { width: min(360px, 76vw); height: 14px; border-radius: 9px; background: #2a2160; overflow: hidden; } #bar { height: 100%; width: 0; border-radius: 9px; background: #7dffcf; transition: width .2s; }
+#ready { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+button { font: 600 20px/1 Fredoka, sans-serif; color: #f2eeff; background: #32286a; border: 0; border-radius: 18px; padding: 19px 28px; cursor: pointer; } button:hover { background: #43378a; } button:active { transform: scale(.97); } button:focus-visible { outline: 4px solid #fff; outline-offset: 3px; }
+button.main, #vr { background: #7dffcf; color: #0f2a26; } button.main:hover, #vr:hover { background: #a8ffe0; }
+#note { color: #ffb0b8; width: 100%; }
+dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 0 0; font-size: 16px; color: #d6ceff; } dt { color: #fff; font-weight: 600; } dd { margin: 0; }
+#hud { position: fixed; inset: 0; pointer-events: none; font-weight: 600; text-shadow: 0 1px 6px rgba(10,7,32,.8); }
+#aim { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(10,7,32,.6); } #aim.hot { background: #7dffcf; transform: scale(1.5); }
+.tl, .bl, .br { position: absolute; display: grid; gap: 6px; } .tl { left: 22px; top: 18px; } .bl { left: 22px; bottom: 20px; } .br { right: 22px; bottom: 20px; text-align: right; }
+.bl, .br { padding: 10px 16px; border-radius: 20px; background: rgba(18,13,43,.62); } .bl span, .br span { color: #c9c0f0; font-weight: 500; }
+#hpt { width: 230px; height: 16px; border-radius: 9px; background: rgba(10,7,32,.7); overflow: hidden; } #hp { height: 100%; background: #7dffcf; border-radius: 9px; transition: width .15s; }
+#time { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 44px; font-variant-numeric: tabular-nums; } #time.low { color: #ff7a86; }
+#coins { color: #ffc45a; }
+#toast { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -10px); padding: 12px 24px; border-radius: 30px; border: 3px solid #4a3f8a; background: rgba(18,13,43,.92); font-weight: 600; font-size: 18px; width: max-content; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; max-width: 90vw; text-align: center; } #toast.on { opacity: 1; transform: translate(-50%, 0); } .reading #toast.on { opacity: 0; }
+#paused { position: fixed; left: 50%; top: 62%; transform: translateX(-50%); padding: 14px 26px; border-radius: 30px; background: rgba(18,13,43,.92); pointer-events: none; font-weight: 600; font-size: 20px; }
+.tb { display: none; } .touch .tb { display: grid; position: absolute; right: 18px; bottom: 96px; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: auto; } .tb button { width: 78px; height: 78px; padding: 0; border-radius: 50%; font-size: 17px; background: rgba(50,40,106,.8); } .touch #homeb { display: none; }
+@media (max-width: 760px), (max-aspect-ratio: 1/1) { #start { align-content: end; justify-items: center; text-align: center; background: linear-gradient(0deg, rgba(10,7,32,.94) 0, rgba(10,7,32,.8) 46%, transparent 74%); padding-bottom: 6vh; } h1 { max-width: none; } #ready { justify-content: center; } dl { text-align: left; } }
+@media (max-height: 620px) { dl { display: none; } h1 { font-size: 56px; } }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+</style>
+<script type="importmap">{ "imports": { "three": "./vendor/three.module.min.js", "three-mesh-bvh": "./vendor/three-mesh-bvh.js" } }</script>
+</head>
+<body>
+<canvas id="view" tabindex="0" aria-label="Game view"></canvas>
+<div id="hud" hidden>
+  <div id="aim"></div><div id="time" hidden></div>
+  <div class="tl"><div><b id="coins">0</b> <span>Cosmic Coins</span></div><div id="homeb" hidden></div></div>
+  <div class="bl"><div><span>Research</span> <b id="store"></b></div><div><span>Health</span> <b id="hpn"></b></div><div id="hpt"><div id="hp"></div></div></div>
+  <div class="br"><div><b id="wpn"></b> <span id="wpv"></span></div><div><b id="pow"></b> <span id="powv"></span></div></div>
+  <div class="tb"><button id="twatch">Watch</button><button id="tjump">Jump</button><button id="tpow">Power</button><button id="tscan">Scan</button></div>
+</div>
+<div id="toast" role="status"></div><div id="paused" hidden>Click to carry on</div>
+<main id="start">
+  <h1>Cosmic Researcher</h1>
+  <p>Fly to strange planets, scan everything that grows or growls, and be back aboard before the ship leaves.</p>
+  <div id="load"><div id="track"><div id="bar"></div></div></div>
+  <div id="ready" hidden><button id="vr" hidden>Enter VR</button><button id="flat">Play on this screen</button><div id="note"></div><small id="online"></small></div>
+  <dl><dt>WASD, Space</dt><dd>move and jump</dd><dt>Left mouse</dt><dd>scan, shoot, press buttons</dd><dt>Right mouse</dt><dd>use your power</dd><dt>Hold Q</dt><dd>watch: scroll, then hold left mouse to choose a power</dd><dt>E</dt><dd>draw your weapon</dd></dl>
+</main>
+<script type="module" src="js/main.js"></script>
+</body>
+</html>

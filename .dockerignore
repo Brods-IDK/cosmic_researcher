@@ -1,0 +1,6 @@
+node_modules
+shots
+dist
+.certs
+.git
+*.log

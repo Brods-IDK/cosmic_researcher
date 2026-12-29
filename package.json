@@ -1,0 +1,26 @@
+{
+  "name": "cosmic-researcher",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Cosmic Researcher - a multiplayer WebXR exploration game with hand-driven locomotion",
+  "scripts": {
+    "start": "node server/server.js",
+    "bake": "node tools/bake/bake.mjs",
+    "vendor": "node tools/vendor.mjs",
+    "preview": "node tools/preview.mjs",
+    "test": "node --test test/*.test.mjs"
+  },
+  "engines": {
+    "node": ">=18"
+  },
+  "dependencies": {
+    "ws": "^8.18.0"
+  },
+  "devDependencies": {
+    "@fontsource-variable/fredoka": "^6.0.0",
+    "iwer": "^2.10.0",
+    "three": "^0.180.0",
+    "three-mesh-bvh": "^0.9.1"
+  }
+}

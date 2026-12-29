@@ -1,0 +1,6 @@
+// node tools/shot.mjs out.png "ids=a,b&cols=5" - renders a contact sheet of baked models
+import { createRequire } from 'node:module'; import { createServer } from 'node:http'; import { readFile } from 'node:fs/promises';
+const { chromium } = createRequire('/')('playwright'); const T = { html: 'text/html', js: 'text/javascript', json: 'application/json' };
+const s = createServer(async (q, r) => { try { const p = '.' + q.url.split('?')[0], b = await readFile(p); r.writeHead(200, { 'content-type': T[p.split('.').pop()] ?? 'application/octet-stream', 'content-length': b.length }); r.end(b); } catch { r.writeHead(404); r.end(); } }).listen(0);
+await new Promise(r => s.once('listening', r)); const b = await chromium.launch({ args: ['--use-gl=angle', '--use-angle=swiftshader', '--enable-unsafe-swiftshader'] }), p = await b.newPage({ viewport: { width: 1600, height: 1200 } }); p.on('console', m => console.log(m.text())); p.on('pageerror', e => console.log('ERR', e.message));
+await p.goto(`http://localhost:${s.address().port}/tools/viewer.html?${process.argv[3]}`); await p.waitForFunction(() => document.title === 'done', null, { timeout: 120000 }).catch(() => console.log('timeout')); await p.locator('canvas').first().screenshot({ path: process.argv[2] }); await b.close(); s.close();

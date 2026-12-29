@@ -1,1 +1,56 @@
-# cosmic_researcher
+# Cosmic Researcher
+
+A multiplayer VR exploration game that runs in the browser. You move by pushing off surfaces with your hands. It also plays on a computer or phone.
+
+## Play it
+
+You need [Node.js](https://nodejs.org) 18 or newer. In this folder:
+
+```bash
+npm install
+npm start
+```
+
+Open http://localhost:8080. Anyone on the same server lands in the same public ship, or can use a 4-letter room code from the ship's computer.
+
+### On a Quest
+
+VR and microphones only work on `https://` addresses. The quickest way is a free temporary tunnel ([install cloudflared](https://developers.cloudflare.com/cloudflare-one/connections/connect-networks/downloads/)). Keep `npm start` running and, in a second terminal:
+
+```bash
+cloudflared tunnel --url http://localhost:8080
+```
+
+Open the `https://….trycloudflare.com` address it prints in the Quest browser and press **Enter VR**. Friends can use the same address.
+
+On your own Wi-Fi only, `HTTPS=1 npm start` also works: open `https://<your computer's IP>:8080` and accept the certificate warning.
+
+### Keep it online
+
+Any host that runs Docker or Node with WebSockets will do. The `Dockerfile` is ready and listens on `PORT`. Run a single instance: rooms live in memory.
+
+## Controls
+
+| | VR | Computer |
+|---|---|---|
+| Move | Push off floors and walls with your hands | WASD, Space |
+| Turn | Right stick | Mouse |
+| Scan or shoot | Hold right trigger | Hold left mouse |
+| Use power | Hold left trigger | Hold right mouse |
+| Choose a power | Look at the left watch, swipe it, then hold a finger on it for 1.75 s | Hold Q, scroll, hold left mouse |
+| Use your weapon | Hold right grip | E to draw or put away |
+| Press buttons | Poke, or point and pull the trigger | Click |
+| Go home during a run | Panel above the left watch | H twice |
+
+## Change things
+
+- `public/shared/config.js`: every price, timer, damage number, upgrade and card.
+- `public/shared/species.js` and `areas.js`: flora, fauna and planet areas.
+- `tools/bake/`: the scripts that sculpt the models. `npm run bake` rebuilds them.
+- `npm test`: checks the rules and the server. `npm run preview`: builds a solo copy in `dist/`.
+
+## Good to know
+
+- Progress is saved in each player's browser, so a determined player can edit their own coins. Stop that with accounts and a database before a public release with rankings.
+- Voice goes directly between players. Some networks block that; set `ICE_SERVERS` to a JSON list that includes a TURN server to fix it.
+- Graphics quality is on the ship's computer, under Settings.
