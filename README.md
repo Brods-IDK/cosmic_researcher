@@ -27,7 +27,11 @@ On your own Wi-Fi only, `HTTPS=1 npm start` also works: open `https://<your comp
 
 ### Keep it online
 
-Any host that runs Docker or Node with WebSockets will do. The `Dockerfile` is ready and listens on `PORT`. Run a single instance: rooms live in memory.
+[![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Brods-IDK/cosmic_researcher)
+
+This puts the game on [Render](https://render.com) at its own `https` address, which works in a Quest. On the free plan it goes to sleep after 15 minutes with nobody playing, then takes about a minute to wake up. The free plan also limits downloads each month: a first visit uses about 16 MB, and return visits use almost nothing.
+
+Any other host that runs Docker or Node with WebSockets works too. The `Dockerfile` listens on `PORT`. Run a single instance: rooms live in memory, so a restart ends the runs in progress. Players keep their coins and index.
 
 ## Controls
 

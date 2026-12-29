@@ -8,11 +8,12 @@
     "start": "node server/server.js",
     "bake": "node tools/bake/bake.mjs",
     "vendor": "node tools/vendor.mjs",
+    "compress": "node tools/compress.mjs",
     "preview": "node tools/preview.mjs",
     "test": "node --test test/*.test.mjs"
   },
   "engines": {
-    "node": ">=18"
+    "node": ">=18.17"
   },
   "dependencies": {
     "ws": "^8.18.0"

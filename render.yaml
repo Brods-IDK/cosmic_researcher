@@ -1,0 +1,9 @@
+# One-click hosting on Render. https://render.com/docs/blueprint-spec
+services:
+  - type: web
+    name: cosmic-researcher
+    runtime: node
+    plan: free
+    buildCommand: npm install --omit=dev && npm run compress
+    startCommand: npm start
+    healthCheckPath: /health

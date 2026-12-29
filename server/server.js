@@ -1,5 +1,5 @@
 // Serves the game and runs the multiplayer rooms.   PORT, HOST, HTTPS=1, ICE_SERVERS (json) can be set in the environment.
-import http from 'node:http'; import https from 'node:https'; import { readFile, stat, mkdir } from 'node:fs/promises'; import { existsSync, readFileSync } from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { promisify } from 'node:util'; import { fileURLToPath } from 'node:url'; import { networkInterfaces } from 'node:os'; import { execFileSync } from 'node:child_process';
+import http from 'node:http'; import https from 'node:https'; import { readFile, stat, mkdir } from 'node:fs/promises'; import { existsSync, readFileSync } from 'node:fs'; import path from 'node:path'; import zlib from 'node:zlib'; import { promisify } from 'node:util'; import { fileURLToPath } from 'node:url'; import { networkInterfaces } from 'node:os'; import { execFileSync } from 'node:child_process'; import { createHash } from 'node:crypto';
 import { WebSocketServer } from 'ws';
 import { Room } from '../public/shared/room.js';
 
@@ -10,7 +10,8 @@ const ZIP = new Set(['.html', '.js', '.json', '.bin', '.css', '.svg']);
 const cache = new Map(); // path -> { mtime, raw, gz, etag }
 async function file(p) {
   const st = await stat(p); if (!st.isFile()) throw Error('not a file'); const c = cache.get(p); if (c && c.mtime === st.mtimeMs) return c;
-  const raw = await readFile(p), e = { mtime: st.mtimeMs, raw, etag: `"${st.size.toString(36)}-${Math.round(st.mtimeMs).toString(36)}"`, gz: null }; if (ZIP.has(path.extname(p))) e.gz = await gzip(raw, { level: 6 }); cache.set(p, e); return e;
+  const raw = await readFile(p), e = { mtime: st.mtimeMs, raw, etag: `"${createHash('sha1').update(raw).digest('base64url')}"`, gz: null, br: null }; // a content etag survives redeploys, so returning players download nothing
+  e.br = await stat(p + '.br').then(b => b.mtimeMs >= st.mtimeMs ? readFile(p + '.br') : null, () => null); cache.set(p, e); return e; // made by tools/compress.mjs
 }
 export function createGame({ iceServers, times } = {}) {
   const rooms = new Map(), clients = new Map(); let nid = 1;
@@ -21,14 +22,14 @@ export function createGame({ iceServers, times } = {}) {
       if (u === '/health') { r.writeHead(200, { 'content-type': 'application/json' }).end(JSON.stringify({ ok: true, rooms: rooms.size, players: clients.size })); return; }
       if (u === '/server.json') { r.writeHead(200, { 'content-type': 'application/json', 'cache-control': 'no-store' }).end(JSON.stringify({ multiplayer: true, iceServers })); return; }
       const p = path.join(ROOT, u); if (!p.startsWith(ROOT) || u.includes('\0')) { r.writeHead(403).end(); return; }
-      const f = await file(p), ext = path.extname(p), gz = f.gz && /\bgzip\b/.test(q.headers['accept-encoding'] ?? ''), body = gz ? f.gz : f.raw;
+      const f = await file(p), ext = path.extname(p), ae = q.headers['accept-encoding'] ?? '', enc = f.br && /\bbr\b/.test(ae) ? 'br' : ZIP.has(ext) && /\bgzip\b/.test(ae) ? 'gzip' : null;
       const h = { 'content-type': MIME[ext] ?? 'application/octet-stream', etag: f.etag, 'cache-control': 'no-cache', 'x-content-type-options': 'nosniff', 'x-raw-length': f.raw.length, vary: 'accept-encoding' };
-      if (q.headers['if-none-match'] === f.etag) { r.writeHead(304, h).end(); return; } if (gz) h['content-encoding'] = 'gzip'; h['content-length'] = body.length; r.writeHead(200, h); r.end(q.method === 'HEAD' ? undefined : body);
+      if (q.headers['if-none-match'] === f.etag) { r.writeHead(304, h).end(); return; } if (enc === 'gzip') f.gz ??= await gzip(f.raw, { level: 6 }); const body = enc === 'br' ? f.br : enc ? f.gz : f.raw; if (enc) h['content-encoding'] = enc; h['content-length'] = body.length; r.writeHead(200, h); r.end(q.method === 'HEAD' ? undefined : body);
     } catch { r.writeHead(404, { 'content-type': 'text/plain' }).end('Not found'); }
   };
   const LET = 'ABCDEFGHJKMNPQRSTUVWXYZ', newCode = () => { let c; do c = Array.from({ length: 4 }, () => LET[Math.floor(Math.random() * LET.length)]).join(''); while (rooms.has(c)); return c; };
   const makeRoom = isPublic => { const code = newCode(), room = new Room({ code, isPublic, times, send: (id, m) => { const c = clients.get(id); if (c?.ws.readyState === 1 && (m.t !== 'snap' || c.ws.bufferedAmount < 65536)) c.ws.send(JSON.stringify(m)); } }); rooms.set(code, room); return room; };
-  const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024 });
+  const wss = new WebSocketServer({ noServer: true, maxPayload: 32 * 1024, perMessageDeflate: { threshold: 200, serverMaxWindowBits: 13, zlibDeflateOptions: { level: 1, memLevel: 6 }, concurrencyLimit: 4 } });
   wss.on('connection', ws => {
     const id = 'p' + (nid++).toString(36) + Math.floor(Math.random() * 1296).toString(36), c = { ws, room: null, tokens: 160, at: Date.now(), alive: true }; const fail = msg => { ws.send(JSON.stringify({ t: 'error', msg })); ws.close(); }; const hello = setTimeout(() => ws.close(), 8000);
     ws.on('pong', () => c.alive = true); ws.on('error', () => ws.terminate());
