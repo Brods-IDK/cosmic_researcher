@@ -38,6 +38,7 @@ export function planetInfo(seed, depth = 0) {
   return { seed, depth, name, size: size.name, radius: size.r, gravity: +gravity.toFixed(1), sky: sky.id, skyName: sky.name, types, best: best.rarity, hint: best.id, danger: host < 3.4 ? 'Low' : host < 4.4 ? 'Medium' : 'High', colors: types.slice(0, 3).map(t => AREA[t].ground[0]).concat(sky.hor) };
 }
 
+const BOARDS = .98; // how far in front of a cave mouth its planks are nailed
 const BIG = new Set(['helixtree', 'starwillow', 'leviathanorchid', 'heartfruit', 'corkscrewpalm', 'ribbonkelp', 'gravitygourd', 'rememberer', 'singularity']);
 export function generatePlanet(seed, depth = 0) {
   const info = planetInfo(seed, depth), R = mulberry(seed ^ 0x5bd1e995), n = noise2(seed & 0xffff), rad = info.radius, sky = SKIES.find(s => s.id === info.sky);
@@ -61,9 +62,9 @@ export function generatePlanet(seed, depth = 0) {
   const solid = [{ x: 0, z: 0, r: 8 }], free = (x, z, r) => Math.hypot(x, z) < rad * .93 && solid.every(s => Math.hypot(s.x - x, s.z - z) > s.r + r);
   const spot = (cx, cz, r0, r1, r, tries = 24) => { for (let k = 0; k < tries; k++) { const a = R() * 6.283, d = r0 + (r1 - r0) * Math.sqrt(R()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (free(x, z, r)) return [x, z]; } return null; };
   areas.forEach(a => solid.push({ x: a.x, z: a.z, r: 4.6 }));
-  // caves: always at least one, down through the crust, with one or two halls. a second hall is sealed with wood
+  // caves: always at least one, down through the crust, with one or two halls. every mouth is boarded up, and a second hall is sealed with logs
   const used = [], kind = not => { const t = pick(R, CAVES.filter(c => !used.includes(c.id) && c.id !== not), c => rarityWeight(c.rarity, depth, .12)).id; return t; };
-  for (let i = 0, m = rad > 90 ? 2 : 1; i < m; i++) { const c = digCave(i, R, rad, surf, areas, caves, n, kind, R() < (rad < 60 ? .35 : .75)); if (!c) continue; caves.push(c); used.push(...c.halls.map(h => h.type)); for (const u of [-RUN - 2, -6, -2, 2, 6, 10]) solid.push({ x: c.mouth.x + c.mouth.dx * u, z: c.mouth.z + c.mouth.dz * u, r: u < -8 ? 2 : 5.2 }); props.push({ m: 'prop_cavemouth', x: c.mouth.x, z: c.mouth.z, y: c.mouth.y - .1, ry: c.mouth.a, s: 1 }); const T = c.tunnels[1]; if (T) { const p = T[7], q = T[8]; barriers.push({ id: 'b' + i, cave: i, x: p.x, z: p.z, y: p.y - .1, ry: Math.atan2(p.x - q.x, p.z - q.z), s: 1.22, burnt: false }); } }
+  for (let i = 0, m = rad > 90 ? 2 : 1; i < m; i++) { const c = digCave(i, R, rad, surf, areas, caves, n, kind, R() < (rad < 60 ? .35 : .75)); if (!c) continue; caves.push(c); used.push(...c.halls.map(h => h.type)); for (const u of [-RUN - 2, -6, -2, 2, 6, 10]) solid.push({ x: c.mouth.x + c.mouth.dx * u, z: c.mouth.z + c.mouth.dz * u, r: u < -8 ? 2 : 5.2 }); props.push({ m: 'prop_cavemouth', x: c.mouth.x, z: c.mouth.z, y: c.mouth.y - .1, ry: c.mouth.a, s: 1 }); barriers.push({ id: 'd' + i, m: 'prop_planks', cave: i, x: c.mouth.x - c.mouth.dx * BOARDS, z: c.mouth.z - c.mouth.dz * BOARDS, y: c.mouth.y - .1, ry: c.mouth.a, s: 1, burnt: false }); const T = c.tunnels[1]; if (T) { const p = T[7], q = T[8]; barriers.push({ id: 'b' + i, cave: i, x: p.x, z: p.z, y: p.y - .1, ry: Math.atan2(p.x - q.x, p.z - q.z), s: 1.22, burnt: false }); } }
   const halls = caves.flatMap(c => c.halls);
   let fi = 0, ai = 0; const placeFlora = (sp, x, z, o = {}) => { const s = .85 + R() * .4; flora.push({ id: 'f' + fi++, sp: sp.id, x, z, ry: R() * 6.283, s, st: R() < .24 ? 'dry' : 'ok', hp: sp.hp ?? 40, max: sp.hp ?? 40, ...o }); };
   areas.forEach(a => {
@@ -90,6 +91,8 @@ export function generatePlanet(seed, depth = 0) {
   }
   const under = (x, y, z) => { let g; for (const c of caves) { if (c.halls.every(h => Math.hypot(h.x - x, h.z - z) > 75)) continue; const q = c.holds(x, y, z, g ??= height(x, z)); if (q) return { cave: c, ...q }; } return null; };
   const ground = (e, x = e.x, z = e.z) => e.cave !== undefined ? caves[e.cave].floor(x, z) : height(x, z);
+  // deep in solid ground, where nobody can be on purpose
+  const buried = (x, y, z) => y < height(x, z) - 1.6 && !under(x, y, z) && !caves.some(c => c.open(x, y, z));
   const sunA = R() * 6.283, sunE = sky.id === 'peach' ? .22 : .5 + R() * .5;
-  return { ...info, sky, areas, caves, halls, under, ground, props, flora, fauna, barriers, solid, height, areaAt, noise: n, sun: [Math.cos(sunA) * Math.cos(sunE), Math.sin(sunE), Math.sin(sunA) * Math.cos(sunE)], moons: Array.from({ length: 1 + Math.floor(R() * 3) }, () => [R() * 6.283, .15 + R() * .7, .05 + R() * .13, R()]) };
+  return { ...info, sky, areas, caves, halls, under, buried, ground, props, flora, fauna, barriers, solid, height, areaAt, noise: n, sun: [Math.cos(sunA) * Math.cos(sunE), Math.sin(sunE), Math.sin(sunA) * Math.cos(sunE)], moons: Array.from({ length: 1 + Math.floor(R() * 3) }, () => [R() * 6.283, .15 + R() * .7, .05 + R() * .13, R()]) };
 }

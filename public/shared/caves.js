@@ -31,6 +31,8 @@ export class Cave {
   }
   ceil(x, z) { const c = this.col(x, z); let y = c.floor + 1; while (y < c.floor + 12 && this.sdf(x, y, z, c) > 0) y += .2; return y; }
   floor(x, z) { return this.col(x, z).floor; }
+  // in the open space, doorway included, or only just touching its walls
+  open(x, y, z) { const c = this.col(x, z); return c.d > -.6 && this.sdf(x, y, z, c) > -.45; }
   // is this point in (or a little way into the rock around) the cave, rather than on the surface?
   holds(x, y, z, surface) { const c = this.col(x, z); return c.d > -1.4 && c.s > .6 && y < c.floor + 11 && y > c.floor - 1.6 && (c.s > 9 || y < surface - .7) && y < surface + .5 ? c : null; }
 }

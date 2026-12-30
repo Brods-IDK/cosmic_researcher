@@ -22,9 +22,11 @@ button.main, #vr { background: #7dffcf; color: #0f2a26; } button.main:hover, #vr
 dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 0 0; font-size: 16px; color: #d6ceff; } dt { color: #fff; font-weight: 600; } dd { margin: 0; }
 #hud { position: fixed; inset: 0; pointer-events: none; font-weight: 600; text-shadow: 0 1px 6px rgba(10,7,32,.8); }
 #aim { position: absolute; left: 50%; top: 50%; width: 8px; height: 8px; margin: -4px; border-radius: 50%; background: #fff; box-shadow: 0 0 0 1.5px rgba(10,7,32,.6); } #aim.hot { background: #7dffcf; transform: scale(1.5); }
-.tl, .bl, .br { position: absolute; display: grid; gap: 6px; } .tl { left: 22px; top: 18px; } .bl { left: 22px; bottom: 20px; } .br { right: 22px; bottom: 20px; text-align: right; }
+#aim.gun { background: #ff2a2a; box-shadow: 0 0 0 1.5px rgba(10,7,32,.45), 0 0 8px 1px #ff2a2a; }
+.tl, .bl, .br { position: absolute; display: grid; gap: 6px; } .tl { left: 22px; top: 18px; } .lb { position: absolute; left: 22px; bottom: 20px; display: flex; align-items: end; gap: 10px; } .lb .bl { position: static; } .br { right: 22px; bottom: 20px; text-align: right; }
 .bl, .br { padding: 10px 16px; border-radius: 20px; background: rgba(18,13,43,.62); } .bl span, .br span { color: #c9c0f0; font-weight: 500; }
 #hpt { width: 230px; height: 16px; border-radius: 9px; background: rgba(10,7,32,.7); overflow: hidden; } #hp { height: 100%; background: #7dffcf; border-radius: 9px; transition: width .15s; }
+#mic { width: 78px; display: grid; justify-items: center; gap: 5px; font-size: 14px; line-height: 1.1; --c: #ff7a86; --l: 0; } #mic svg { width: 52px; height: 52px; padding: 11px; border-radius: 50%; background: rgba(18,13,43,.78); border: 3px solid var(--c); color: var(--c); box-shadow: 0 0 0 calc(var(--l) * 11px) rgba(125,255,207,.35); transition: box-shadow .08s; } #mic .no { display: none; } #mic.off .no { display: block; }
 #time { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 44px; font-variant-numeric: tabular-nums; } #time.low { color: #ff7a86; }
 #coins { color: #ffc45a; }
 .w i { display: inline-block; width: 1.6em; text-align: center; font-style: normal; border-radius: 8px; background: #3a2f78; } .w.on b { color: #7dffcf; } .w.on i { background: #7dffcf; color: #0f2a26; }
@@ -33,6 +35,8 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 
 .tb { display: none; } .touch .tb { display: grid; position: absolute; right: 18px; bottom: 96px; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: auto; } .tb button { width: 78px; height: 78px; padding: 0; border-radius: 50%; font-size: 17px; background: rgba(50,40,106,.8); } .touch #homeb { display: none; } .ts { grid-column: 1 / -1; display: flex; justify-content: space-between; } .tb .ts button { width: 50px; height: 50px; } .touch .w:not(.on), .touch .w i { display: none; }
 @media (max-width: 760px), (max-aspect-ratio: 1/1) { #start { align-content: end; justify-items: center; text-align: center; background: linear-gradient(0deg, rgba(10,7,32,.94) 0, rgba(10,7,32,.8) 46%, transparent 74%); padding-bottom: 6vh; } h1 { max-width: none; } #ready { justify-content: center; } dl { text-align: left; } }
 @media (max-height: 420px) { .touch .tb { bottom: 78px; gap: 9px; } .tb button { width: 62px; height: 62px; font-size: 15px; } .tb .ts button { width: 42px; height: 42px; } }
+@media (max-width: 760px) { #hpt { width: 130px; } .lb { gap: 4px; } #mic { width: 64px; } }
+@media (max-width: 520px) { .lb { flex-direction: column-reverse; align-items: start; } }
 @media (max-height: 620px) { dl { display: none; } h1 { font-size: 56px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -43,7 +47,8 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 
 <div id="hud" hidden>
   <div id="aim"></div><div id="time" hidden></div>
   <div class="tl"><div><b id="coins">0</b> <span>Cosmic Coins</span></div><div id="homeb" hidden></div></div>
-  <div class="bl"><div><span>Research</span> <b id="store"></b></div><div><span>Health</span> <b id="hpn"></b></div><div id="hpt"><div id="hp"></div></div></div>
+  <div class="lb"><div id="mic" class="off"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" aria-hidden="true"><rect x="8.5" y="2" width="7" height="12" rx="3.5" fill="currentColor" stroke="none"/><path d="M5 11a7 7 0 0 0 14 0M12 18v4"/><path class="no" d="M3 3l18 18" stroke="#120d2b" stroke-width="5.5"/><path class="no" d="M3 3l18 18"/></svg><span id="mict">Mic off</span></div>
+  <div class="bl"><div><span>Research</span> <b id="store"></b></div><div><span>Health</span> <b id="hpn"></b></div><div id="hpt"><div id="hp"></div></div></div></div>
   <div class="br"><div class="w" id="w1" hidden><span></span> <b></b> <i>1</i></div><div class="w" id="w2" hidden><span></span> <b></b> <i>2</i></div><div class="w" id="w3" hidden><span></span> <b></b> <i>3</i></div><div><b id="pow"></b> <span id="powv"></span></div></div>
   <div class="tb"><div class="ts"><button id="t1">1</button><button id="t2">2</button><button id="t3">3</button></div><button id="twatch">Watch</button><button id="tjump">Jump</button><button id="tpow">Power</button><button id="tscan">Scan</button></div>
 </div>

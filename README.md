@@ -48,7 +48,7 @@ Any other host that runs Docker or Node with WebSockets works too. The `Dockerfi
 | Press buttons | Poke, or point and pull the trigger | Click |
 | Go home during a run | Panel above the left watch | H twice |
 
-Powers are off while your left hand holds something.
+Powers are off while your left hand holds something. Guns show a red laser to where they will hit. Cave entrances are boarded up: burn the planks with Fire. The microphone light is in the bottom left corner.
 
 ## Change things
 

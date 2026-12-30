@@ -107,7 +107,7 @@ export const CAVES = [
   { id: 'sunlesslake', name: 'The Sunless Lake', rarity: 'unusual', hostile: 'Things below', climate: 'Cold, silent',
     desc: 'Black water that has never once seen the sky. Drop a pebble in and the ripples arrive before the splash.',
     ground: ['#3f4c5c', '#5e7080', '#2a323e'], cover: ['pebble', '#7a94a8', '#b8d0dc', .6], landmark: 'lm_sunlesslake', H: 7.8, lamp: '#8ac8ff', fog: '#08141f', water: -.5, waterColor: '#1f6f98',
-    h: (x, z, r, n) => { const d = R(x, z) / r; return -1.5 * sm(.22, .4, d) * (1 - sm(.55, .8, d)) + n(x * .2, z * .2) * .25; }, props: [['cv_tite', 11, .7, 1.4, .1, .8], ['cv_mite', 5, .5, 1.0, .75, .92], ['prop_coral_b', 5, .5, .9, .7, .9]] },
+    h: (x, z, r, n) => { const d = R(x, z) / r; return -1.1 * sm(.24, .44, d) * (1 - sm(.55, .85, d)) + n(x * .2, z * .2) * .25; }, props: [['cv_tite', 11, .7, 1.4, .1, .8], ['cv_mite', 5, .5, 1.0, .75, .92], ['prop_coral_b', 5, .5, .9, .7, .9]] },
   { id: 'magmavein', name: 'Magma Vein', rarity: 'irregular', hostile: 'Fire-tempered', climate: 'Scorching',
     desc: 'The planet has a pulse, and this is where you take it. Eighty beats an hour is considered healthy.',
     ground: ['#33262a', '#4a3434', '#1c1418'], cover: ['shard', '#ff8a3a', '#ffd06a', .3], landmark: 'lm_magmavein', H: 7.8, lamp: '#ff9a5a', fog: '#260b06', crack: true,
