@@ -1,5 +1,6 @@
 // Deterministic planet generator. The same seed gives the same planet on the server and on every headset.
-import { AREAS, AREA } from './areas.js';
+import { AREAS, AREA, CAVES } from './areas.js';
+import { digCave, RUN } from './caves.js';
 import { FLORA, FAUNA, RAR } from './species.js';
 import { RARITIES } from './config.js';
 
@@ -48,23 +49,23 @@ export function generatePlanet(seed, depth = 0) {
   });
   const base = (x, z) => { const d = Math.hypot(x, z), k = smooth(9, 22, d); return n(x * .022, z * .022) * 4.2 * k + n(x * .07 + 40, z * .07) * .7 * k + Math.pow(Math.max(0, d - rad * .95), 1.15) * .26; };
   areas.forEach(a => a.y = base(a.x, a.z) * .55);
-  const inCave = (x, z) => { for (const c of caves) { const d = Math.hypot(x - c.x, z - c.z); if (d < 7) return [c, 1 - smooth(3.6, 7, d)]; } return null; };
-  const height = (x, z) => {
+  const surf = (x, z) => {
     let h = base(x, z), W = 0, H = 0;
     for (const a of areas) { const dx = x - a.x, dz = z - a.z, d = Math.hypot(dx, dz); if (d > a.r * 1.12) continue; const w = 1 - smooth(.66, 1.12, d / a.r); if (w <= 0) continue; W += w; H += w * (a.y + AREA[a.type].h(dx, dz, a.r, n)); }
     if (W > 0) { const w = Math.min(1, W); h = h * (1 - w) + H / W * w; }
     const d0 = Math.hypot(x, z); if (d0 < 14) h *= smooth(6.8, 14, d0);
-    const c = inCave(x, z); if (c) h = h * (1 - c[1]) + c[0].y * c[1]; return h;
-  };
+    return h;
+  }, height = (x, z) => { let h = surf(x, z); for (const c of caves) h = c.shape(x, z, h); return h; };
   const areaAt = (x, z) => { let b = null, bd = 1; for (const a of areas) { const d = Math.hypot(x - a.x, z - a.z) / a.r; if (d < bd) { bd = d; b = a; } } return b; };
   // circles that block props, plants and walking creatures
   const solid = [{ x: 0, z: 0, r: 8 }], free = (x, z, r) => Math.hypot(x, z) < rad * .93 && solid.every(s => Math.hypot(s.x - x, s.z - z) > s.r + r);
   const spot = (cx, cz, r0, r1, r, tries = 24) => { for (let k = 0; k < tries; k++) { const a = R() * 6.283, d = r0 + (r1 - r0) * Math.sqrt(R()), x = cx + Math.cos(a) * d, z = cz + Math.sin(a) * d; if (free(x, z, r)) return [x, z]; } return null; };
   areas.forEach(a => solid.push({ x: a.x, z: a.z, r: 4.6 }));
-  // caves sealed with wood. they always hold something Irregular or better
-  const nc = 1 + (R() < .6) + (R() < .3); for (let i = 0; i < nc; i++) { const p = spot(0, 0, 18, rad * .8, 5.5, 60); if (!p) continue; const c = { x: p[0], z: p[1], y: 0, ry: Math.atan2(-p[0], -p[1]) + (R() - .5) }; c.y = height(c.x, c.z); caves.push(c); solid.push({ x: c.x, z: c.z, r: 4.4 }); props.push({ m: 'prop_cave', x: c.x, z: c.z, y: c.y - .1, ry: c.ry, s: 1 }); barriers.push({ id: 'b' + i, x: c.x + Math.sin(c.ry) * 1.95, z: c.z + Math.cos(c.ry) * 1.95, y: c.y - .1, ry: c.ry, burnt: false }); }
-  let fi = 0, ai = 0; const placeFlora = (sp, x, z, o = {}) => { const s = .85 + R() * .4; flora.push({ id: 'f' + fi++, sp: sp.id, x, z, ry: R() * 6.283, s, st: !o.cave && R() < .24 ? 'dry' : 'ok', hp: sp.hp ?? 40, max: sp.hp ?? 40, ...o }); };
-  caves.forEach(c => { const pool = FLORA.filter(f => RAR[f.rarity].rank >= 2 && !f.hostile && !BIG.has(f.id)), sp = pick(R, pool, f => rarityWeight(f.rarity, depth, .35)); placeFlora(sp, c.x - Math.sin(c.ry) * .7, c.z - Math.cos(c.ry) * .7, { cave: true }); });
+  // caves: always at least one, down through the crust, with one or two halls. a second hall is sealed with wood
+  const used = [], kind = not => { const t = pick(R, CAVES.filter(c => !used.includes(c.id) && c.id !== not), c => rarityWeight(c.rarity, depth, .12)).id; return t; };
+  for (let i = 0, m = rad > 90 ? 2 : 1; i < m; i++) { const c = digCave(i, R, rad, surf, areas, caves, n, kind, R() < (rad < 60 ? .35 : .75)); if (!c) continue; caves.push(c); used.push(...c.halls.map(h => h.type)); for (const u of [-RUN - 2, -6, -2, 2, 6, 10]) solid.push({ x: c.mouth.x + c.mouth.dx * u, z: c.mouth.z + c.mouth.dz * u, r: u < -8 ? 2 : 5.2 }); props.push({ m: 'prop_cavemouth', x: c.mouth.x, z: c.mouth.z, y: c.mouth.y - .1, ry: c.mouth.a, s: 1 }); const T = c.tunnels[1]; if (T) { const p = T[7], q = T[8]; barriers.push({ id: 'b' + i, cave: i, x: p.x, z: p.z, y: p.y - .1, ry: Math.atan2(p.x - q.x, p.z - q.z), s: 1.22, burnt: false }); } }
+  const halls = caves.flatMap(c => c.halls);
+  let fi = 0, ai = 0; const placeFlora = (sp, x, z, o = {}) => { const s = .85 + R() * .4; flora.push({ id: 'f' + fi++, sp: sp.id, x, z, ry: R() * 6.283, s, st: R() < .24 ? 'dry' : 'ok', hp: sp.hp ?? 40, max: sp.hp ?? 40, ...o }); };
   areas.forEach(a => {
     const A = AREA[a.type]; for (const [m, cnt, s0, s1, r0, r1] of A.props) for (let k = 0; k < cnt; k++) { const s = s0 + R() * (s1 - s0), p = spot(a.x, a.z, a.r * r0, a.r * r1, m === 'prop_fence' ? .6 : 1.0 * s); if (!p) continue; const float = m === 'prop_floatrock'; props.push({ m, x: p[0], z: p[1], y: height(p[0], p[1]) - (float ? 0 : .12 * s), ry: m === 'prop_fence' || m === 'prop_monolith' ? Math.atan2(a.x - p[0], a.z - p[1]) : R() * 6.283, s }); if (!float) solid.push({ x: p[0], z: p[1], r: (m === 'prop_fence' ? .5 : m === 'prop_arch' ? 2.2 : .75) * s }); }
     const fl = FLORA.filter(f => f.areas.includes(a.type)); for (let k = 0; k < 6; k++) { const sp = pick(R, fl, f => rarityWeight(f.rarity, depth)), p = spot(a.x, a.z, 4.5, a.r * .92, .7); if (!p) continue; placeFlora(sp, ...p); solid.push({ x: p[0], z: p[1], r: .5 }); const rank = RAR[sp.rarity].rank; if (!sp.hostile && rank < 2) for (let j = 0, m = Math.floor(R() * 3); j < m; j++) { const q = spot(...p, .7, 2.2, .35, 6); if (q) { placeFlora(sp, ...q); solid.push({ x: q[0], z: q[1], r: .4 }); } } }
@@ -73,6 +74,22 @@ export function generatePlanet(seed, depth = 0) {
   // loose scenery between areas
   const near = AREA[info.types[0]].props.map(p => p[0]).filter(m => !/fence|monolith|floatrock|fruit/.test(m)); for (let i = 0, m = Math.round(rad * .32); i < m; i++) { const p = spot(0, 0, 15, rad * .97, 1.6, 10); if (!p || areaAt(...p)) continue; const s = .6 + R() * 1.1, id = R() < .55 || !near.length ? (R() < .5 ? 'prop_rock_a' : 'prop_rock_b') : near[Math.floor(R() * near.length)]; props.push({ m: id, x: p[0], z: p[1], y: height(...p) - .15 * s, ry: R() * 6.283, s }); solid.push({ x: p[0], z: p[1], r: .85 * s }); }
   flora.forEach(f => f.y = height(f.x, f.z) - .02); fauna.forEach(f => f.y = height(f.x, f.z));
+  // everything underground
+  for (const c of caves) {
+    const roomy = (x, z, r) => c.col(x, z).d > r + .5 && c.solid.every(o => Math.hypot(o.x - x, o.z - z) > o.r + r), inside = (h, r0, r1, r) => { for (let k = 0; k < 26; k++) { const a = R() * 6.283, d = h.r * (r0 + (r1 - r0) * Math.sqrt(R())), x = h.x + Math.cos(a) * d, z = h.z + Math.sin(a) * d; if (roomy(x, z, r)) return [x, z]; } return null; };
+    c.lamps = []; for (const T of c.tunnels) { let at = 5; for (const p of T) if (p.s > at && p.s < T[T.length - 1].s - 2) { at = p.s + 6.5; const q = T[T.indexOf(p) - 1], L = Math.hypot(p.x - q.x, p.z - q.z), k = R() < .5 ? 1 : -1, w = p.w * .8 * k, x = p.x - (p.z - q.z) / L * w, z = p.z + (p.x - q.x) / L * w; if (p.w < 1.7) continue; props.push({ m: 'cv_lamp', cave: c.i, x, z, y: c.floor(x, z) - .05, ry: R() * 6.283, s: .7 + R() * .4 }); c.lamps.push([x, c.floor(x, z) + .5, z, 4.2]); } } // little lights mark the way down
+    const wet = h => AREA[h.type].water !== undefined; for (const h of c.halls) {
+      c.solid.push({ x: h.x, z: h.z, r: 3.6 }); for (const T of c.tunnels) for (const e of [T[T.length - 1], T[0]]) if (Math.hypot(e.x - h.x, e.z - h.z) < h.r) c.solid.push({ x: e.x, z: e.z, r: 1.9, door: true });
+      const A = AREA[h.type]; for (const [m, cnt, s0, s1, r0, r1] of A.props) for (let k = 0; k < cnt; k++) { const hang = /tite|worms|roots/.test(m); let s = s0 + R() * (s1 - s0), p; if (hang) { const a = R() * 6.283, d = h.r * (r0 + (r1 - r0) * Math.sqrt(R())); p = [h.x + Math.cos(a) * d, h.z + Math.sin(a) * d]; const y = c.ceil(...p), f = c.floor(...p); if (y - f < 3.2) continue; s = Math.min(s, (y - f - 1.9) / 2.6); props.push({ m, cave: c.i, x: p[0], z: p[1], y: y + .25, ry: R() * 6.283, s }); if (m === 'cv_worms') c.lamps.push([p[0], y - 1, p[1], 3.4]); continue; }
+        const w = { cv_column: 1.1, cv_beam: 1.1, cv_gear: 1.2, cv_boxes: 1.1 }[m] ?? .95; p = inside(h, r0, r1, w * s); if (!p) continue; const f = c.floor(...p); if (m === 'cv_column') s = Math.max(.6, (c.ceil(...p) - f + .7) / 7.2); props.push({ m, cave: c.i, x: p[0], z: p[1], y: f - .12 * s, ry: m === 'cv_boxes' ? Math.atan2(h.x - p[0], h.z - p[1]) : R() * 6.283, s }); c.solid.push({ x: p[0], z: p[1], r: w * s * .9 }); if (/crystal|shroom|gear/.test(m)) c.lamps.push([p[0], f + 1.2 * s, p[1], 4]); }
+      const fl = FLORA.filter(f => f.areas.includes(h.type)), fa = FAUNA.filter(f => f.areas.includes(h.type)), got = new Set();
+      for (let k = 0; k < 8; k++) { const fresh = fl.filter(f => !got.has(f.id)), sp = pick(R, k < 5 && fresh.length ? fresh : fl, f => rarityWeight(f.rarity, depth, .1)), p = inside(h, .3, .9, .7); if (!p) continue; got.add(sp.id); placeFlora(sp, ...p, { cave: c.i, y: c.floor(...p) - .02 }); c.solid.push({ x: p[0], z: p[1], r: .5 }); }
+      for (let k = 0, m = 3 + Math.floor(R() * 2); k < m; k++) { const sp = pick(R, fa, f => rarityWeight(f.rarity, depth, .1)), p = inside(h, .32, .85, .9); if (!p) continue; fauna.push({ id: 'c' + ai++, sp: sp.id, x: p[0], z: p[1], y: c.floor(...p), cave: c.i, home: h.id, st: R() < .17 ? 'dead' : 'ok', hp: sp.hp, max: sp.hp, yaw: R() * 6.283 }); }
+      c.lamps.push([h.x, h.y + 2.6, h.z, 9]);
+    }
+  }
+  const under = (x, y, z) => { let g; for (const c of caves) { if (c.halls.every(h => Math.hypot(h.x - x, h.z - z) > 75)) continue; const q = c.holds(x, y, z, g ??= height(x, z)); if (q) return { cave: c, ...q }; } return null; };
+  const ground = (e, x = e.x, z = e.z) => e.cave !== undefined ? caves[e.cave].floor(x, z) : height(x, z);
   const sunA = R() * 6.283, sunE = sky.id === 'peach' ? .22 : .5 + R() * .5;
-  return { ...info, sky, areas, caves, props, flora, fauna, barriers, solid, height, areaAt, noise: n, sun: [Math.cos(sunA) * Math.cos(sunE), Math.sin(sunE), Math.sin(sunA) * Math.cos(sunE)], moons: Array.from({ length: 1 + Math.floor(R() * 3) }, () => [R() * 6.283, .15 + R() * .7, .05 + R() * .13, R()]) };
+  return { ...info, sky, areas, caves, halls, under, ground, props, flora, fauna, barriers, solid, height, areaAt, noise: n, sun: [Math.cos(sunA) * Math.cos(sunE), Math.sin(sunE), Math.sin(sunA) * Math.cos(sunE)], moons: Array.from({ length: 1 + Math.floor(R() * 3) }, () => [R() * 6.283, .15 + R() * .7, .05 + R() * .13, R()]) };
 }

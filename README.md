@@ -29,7 +29,7 @@ On your own Wi-Fi only, `HTTPS=1 npm start` also works: open `https://<your comp
 
 [![Deploy to Render](https://render.com/images/deploy-to-render-button.svg)](https://render.com/deploy?repo=https://github.com/Brods-IDK/cosmic_researcher)
 
-This puts the game on [Render](https://render.com) at its own `https` address, which works in a Quest. On the free plan it goes to sleep after 15 minutes with nobody playing, then takes about a minute to wake up. The free plan also limits downloads each month: a first visit uses about 16 MB, and return visits use almost nothing.
+This puts the game on [Render](https://render.com) at its own `https` address, which works in a Quest. On the free plan it goes to sleep after 15 minutes with nobody playing, then takes about a minute to wake up. The free plan also limits downloads each month: a first visit uses about 21 MB, and return visits use almost nothing.
 
 Any other host that runs Docker or Node with WebSockets works too. The `Dockerfile` listens on `PORT`. Run a single instance: rooms live in memory, so a restart ends the runs in progress. Players keep their coins and index.
 
@@ -39,17 +39,21 @@ Any other host that runs Docker or Node with WebSockets works too. The `Dockerfi
 |---|---|---|
 | Move | Push off floors and walls with your hands | WASD, Space |
 | Turn | Right stick | Mouse |
-| Scan or shoot | Hold right trigger | Hold left mouse |
+| Scan | Hold right trigger | Hold left mouse |
 | Use power | Hold left trigger | Hold right mouse |
 | Choose a power | Look at the left watch, swipe it, then hold a finger on it for 1.75 s | Hold Q, scroll, hold left mouse |
-| Use your weapon | Hold right grip | E to draw or put away |
+| Take out a weapon | Reach to your waist with either hand and hold grip: primary on your left, secondary on your right, other in the middle. Let go to put it back | 1, 2 or 3. Press the same number to put it back |
+| Use a weapon | Trigger of the hand holding it. Swing blades and bats | Hold left mouse |
+| Heal | Hold a bandage or medkit on yourself or a teammate and hold its trigger for 1 s | The same with 3 and left mouse. Aim at a teammate to heal them |
 | Press buttons | Poke, or point and pull the trigger | Click |
 | Go home during a run | Panel above the left watch | H twice |
+
+Powers are off while your left hand holds something.
 
 ## Change things
 
 - `public/shared/config.js`: every price, timer, damage number, upgrade and card.
-- `public/shared/species.js` and `areas.js`: flora, fauna and planet areas.
+- `public/shared/species.js` and `areas.js`: flora, fauna, planet areas and cave areas. `caves.js` shapes the cave systems.
 - `tools/bake/`: the scripts that sculpt the models. `npm run bake` rebuilds them.
 - `npm test`: checks the rules and the server. `npm run preview`: builds a solo copy in `dist/`.
 

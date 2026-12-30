@@ -27,10 +27,12 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 
 #hpt { width: 230px; height: 16px; border-radius: 9px; background: rgba(10,7,32,.7); overflow: hidden; } #hp { height: 100%; background: #7dffcf; border-radius: 9px; transition: width .15s; }
 #time { position: absolute; top: 12px; left: 50%; transform: translateX(-50%); font-size: 44px; font-variant-numeric: tabular-nums; } #time.low { color: #ff7a86; }
 #coins { color: #ffc45a; }
+.w i { display: inline-block; width: 1.6em; text-align: center; font-style: normal; border-radius: 8px; background: #3a2f78; } .w.on b { color: #7dffcf; } .w.on i { background: #7dffcf; color: #0f2a26; }
 #toast { position: fixed; left: 50%; top: 84px; transform: translate(-50%, -10px); padding: 12px 24px; border-radius: 30px; border: 3px solid #4a3f8a; background: rgba(18,13,43,.92); font-weight: 600; font-size: 18px; width: max-content; opacity: 0; transition: opacity .2s, transform .2s; pointer-events: none; max-width: 90vw; text-align: center; } #toast.on { opacity: 1; transform: translate(-50%, 0); } .reading #toast.on { opacity: 0; }
 #paused { position: fixed; left: 50%; top: 62%; transform: translateX(-50%); padding: 14px 26px; border-radius: 30px; background: rgba(18,13,43,.92); pointer-events: none; font-weight: 600; font-size: 20px; }
-.tb { display: none; } .touch .tb { display: grid; position: absolute; right: 18px; bottom: 96px; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: auto; } .tb button { width: 78px; height: 78px; padding: 0; border-radius: 50%; font-size: 17px; background: rgba(50,40,106,.8); } .touch #homeb { display: none; }
+.tb { display: none; } .touch .tb { display: grid; position: absolute; right: 18px; bottom: 96px; grid-template-columns: 1fr 1fr; gap: 12px; pointer-events: auto; } .tb button { width: 78px; height: 78px; padding: 0; border-radius: 50%; font-size: 17px; background: rgba(50,40,106,.8); } .touch #homeb { display: none; } .ts { grid-column: 1 / -1; display: flex; justify-content: space-between; } .tb .ts button { width: 50px; height: 50px; } .touch .w:not(.on), .touch .w i { display: none; }
 @media (max-width: 760px), (max-aspect-ratio: 1/1) { #start { align-content: end; justify-items: center; text-align: center; background: linear-gradient(0deg, rgba(10,7,32,.94) 0, rgba(10,7,32,.8) 46%, transparent 74%); padding-bottom: 6vh; } h1 { max-width: none; } #ready { justify-content: center; } dl { text-align: left; } }
+@media (max-height: 420px) { .touch .tb { bottom: 78px; gap: 9px; } .tb button { width: 62px; height: 62px; font-size: 15px; } .tb .ts button { width: 42px; height: 42px; } }
 @media (max-height: 620px) { dl { display: none; } h1 { font-size: 56px; } }
 @media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
 </style>
@@ -42,8 +44,8 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 
   <div id="aim"></div><div id="time" hidden></div>
   <div class="tl"><div><b id="coins">0</b> <span>Cosmic Coins</span></div><div id="homeb" hidden></div></div>
   <div class="bl"><div><span>Research</span> <b id="store"></b></div><div><span>Health</span> <b id="hpn"></b></div><div id="hpt"><div id="hp"></div></div></div>
-  <div class="br"><div><b id="wpn"></b> <span id="wpv"></span></div><div><b id="pow"></b> <span id="powv"></span></div></div>
-  <div class="tb"><button id="twatch">Watch</button><button id="tjump">Jump</button><button id="tpow">Power</button><button id="tscan">Scan</button></div>
+  <div class="br"><div class="w" id="w1" hidden><span></span> <b></b> <i>1</i></div><div class="w" id="w2" hidden><span></span> <b></b> <i>2</i></div><div class="w" id="w3" hidden><span></span> <b></b> <i>3</i></div><div><b id="pow"></b> <span id="powv"></span></div></div>
+  <div class="tb"><div class="ts"><button id="t1">1</button><button id="t2">2</button><button id="t3">3</button></div><button id="twatch">Watch</button><button id="tjump">Jump</button><button id="tpow">Power</button><button id="tscan">Scan</button></div>
 </div>
 <div id="toast" role="status"></div><div id="paused" hidden>Click to carry on</div>
 <main id="start">
@@ -51,7 +53,7 @@ dl { display: grid; grid-template-columns: auto 1fr; gap: 3px 16px; margin: 6px 
   <p>Fly to strange planets, scan everything that grows or growls, and be back aboard before the ship leaves.</p>
   <div id="load"><div id="track"><div id="bar"></div></div></div>
   <div id="ready" hidden><button id="vr" hidden>Enter VR</button><button id="flat">Play on this screen</button><div id="note"></div><small id="online"></small></div>
-  <dl><dt>WASD, Space</dt><dd>move and jump</dd><dt>Left mouse</dt><dd>scan, shoot, press buttons</dd><dt>Right mouse</dt><dd>use your power</dd><dt>Hold Q</dt><dd>watch: scroll, then hold left mouse to choose a power</dd><dt>E</dt><dd>draw your weapon</dd></dl>
+  <dl><dt>WASD, Space</dt><dd>move and jump</dd><dt>Left mouse</dt><dd>scan, shoot, press buttons</dd><dt>Right mouse</dt><dd>use your power</dd><dt>Hold Q</dt><dd>watch: scroll, then hold left mouse to choose a power</dd><dt>1, 2, 3</dt><dd>take out or put away your primary, secondary and other weapon</dd></dl>
 </main>
 <script type="module" src="js/main.js"></script>
 </body>

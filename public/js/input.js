@@ -24,9 +24,11 @@ export class Input {
     } else {
       const k = c => this.keys.has(c); this.head.set(0, 0, 0); this.headQ.setFromEuler(new THREE.Euler(this.pitch, 0, 0, 'YXZ')); this.swing = Math.max(0, this.swing - dt * 5); const bob = Math.sin(performance.now() * .0018) * .006, sw = Math.sin(this.swing * Math.PI), wl = this.watchUp ? 1 : 0; this.wk = (this.wk ?? 0) + (wl - (this.wk ?? 0)) * Math.min(1, dt * 9);
       const L = V(-.27, -.22 + bob, -.44).lerp(V(-.02, -.03, -.24), this.wk), R = V(.25 - sw * .22, -.2 - bob + sw * .05, -.44 - sw * .22); const lo = (this.low ?? 0) * .3; L.y -= lo * (1 - this.wk); R.y -= lo; this.hands[0].copy(L).applyQuaternion(this.headQ); this.hands[1].copy(R).applyQuaternion(this.headQ); const qL = new THREE.Quaternion().setFromEuler(new THREE.Euler(.05, -.12, -.25, 'YXZ')).slerp(QW, this.wk); this.quats[0].copy(this.headQ).multiply(qL); this.quats[1].copy(this.headQ).multiply(new THREE.Quaternion().setFromEuler(new THREE.Euler(.03 - sw * .5, .06 + sw * .5, 0)));
-      const tap = this.tap > 0; if (tap) this.tap--; const trig = (this.mouse[1] || k('KeyF') || tap || this.touchScan) && (this.active || tap); this.btn[1] = { trigger: trig, tv: trig ? 1 : 0, grip: k('KeyE') || this.touchGrip, gv: 0, b: k('KeyR') }; this.btn[0] = { trigger: this.mouse[0] || k('KeyG') || this.touchPower, tv: 0, grip: false, gv: 0, a: k('KeyV') };
+      const tap = this.tap > 0; if (tap) this.tap--; const trig = (this.mouse[1] || k('KeyF') || tap || this.touchScan) && (this.active || tap); this.btn[1] = { trigger: trig, tv: trig ? 1 : 0, grip: false, gv: 0, b: k('KeyR') }; this.btn[0] = { trigger: this.mouse[0] || k('KeyG') || this.touchPower, tv: 0, grip: false, gv: 0, a: k('KeyV') };
     }
   }
+  // 1, 2 or 3 pressed this frame, else 0
+  slot() { let r = 0; for (const n of [1, 2, 3]) { const d = !this.vr && (this.keys.has('Digit' + n) || this.keys.has('Numpad' + n) || this.touchSlot === n); if (d && !this.sl?.[n]) r = n; (this.sl ??= {})[n] = d; } return r; }
   down(i, b) { return !!this.btn[i][b] && !this.prev[i][b]; }
   up(i, b) { return !this.btn[i][b] && !!this.prev[i][b]; }
   haptic(i, a = .3, ms = 25) { try { this.pads[i]?.hapticActuators?.[0]?.pulse(Math.min(1, a), ms); } catch { /* unsupported */ } }

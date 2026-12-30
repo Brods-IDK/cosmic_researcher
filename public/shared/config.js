@@ -29,12 +29,25 @@ export const POWERS = {
 export const POWER_ORDER = ['water', 'fire', 'regen'];
 export const POWER_SELECT_HOLD = 1.75;
 
+// One weapon of each slot can be worn. Primary hangs on the left of the waist, Other in the middle, Secondary on the right.
+export const SLOTS = [
+  { id: 'primary',   name: 'Primary',   key: 1, side: 'left side',  empty: 'No primary weapon. Guns are sold in the Weapons room.' },
+  { id: 'secondary', name: 'Secondary', key: 2, side: 'right side', empty: 'No secondary weapon. Blades and bats are sold in the Weapons room.' },
+  { id: 'other',     name: 'Other',     key: 3, side: 'middle',     empty: 'Nothing here yet. Bandages and medkits are sold in the Weapons room.' },
+];
 export const WEAPONS = {
-  knife:  { name: 'Knife',         cost: 100, dmg: 10,   melee: true, desc: 'Swing it. 10 damage a hit.' },
-  pistol: { name: 'Small Pistol',  cost: 350, dmg: 33,   ammo: 3,  reload: 4.75, rate: 0.28, range: 40, desc: '3 rounds, 33 damage each. Refills itself in 4.75 s.' },
-  rifle:  { name: 'Cosmic Rifle',  cost: 750, dmg: 47.5, ammo: 12, reload: 12.5, rate: 0.17, range: 70, auto: true, desc: '12 rounds, 47.5 damage each. Reloads itself in 12.5 s.' },
+  pistol:   { slot: 'primary', name: 'Small Pistol', cost: 350, dmg: 33,   ammo: 3,  reload: 4.75, rate: .28, range: 40 },
+  revolver: { slot: 'primary', name: 'Revolver',     cost: 425, dmg: 25,   ammo: 6,  reload: 5.5,  rate: .34, range: 48 },
+  rifle:    { slot: 'primary', name: 'Cosmic Rifle', cost: 750, dmg: 47.5, ammo: 12, reload: 12.5, rate: .17, range: 70, auto: true },
+  smg:      { slot: 'primary', name: 'Rapid Fire SMG', cost: 950, dmg: 3.5, ammo: 28, reload: 5.75, rate: .07, range: 34, auto: true },
+  knife:    { slot: 'secondary', name: 'Knife',    cost: 100, dmg: 10, melee: true, reach: .24 },
+  sword:    { slot: 'secondary', name: 'Sword',    cost: 225, dmg: 25, melee: true, reach: .52 },
+  bat:      { slot: 'secondary', name: 'Stun Bat', cost: 375, dmg: 5,  melee: true, reach: .46, stun: 3.5, cooldown: 5 },
+  bandage:  { slot: 'other', name: 'Bandage', cost: 500,  heal: 25,  uses: 3, hold: 1 },
+  medkit:   { slot: 'other', name: 'Medkit',  cost: 1250, heal: 100, uses: 1, hold: 1 },
 };
-export const WEAPON_ORDER = ['knife', 'pistol', 'rifle'];
+export const WEAPON_ORDER = Object.keys(WEAPONS);
+export const HEAL_REACH = 3; // metres to a teammate
 
 // value(level) gives the stat, cost(level) the price of the NEXT level.
 const cost = (a, g) => l => Math.round(a * Math.pow(g, l) / 5) * 5;

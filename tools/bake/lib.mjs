@@ -230,7 +230,7 @@ export class Model {
   // ---- meshing
   build() {
     const V = [], I = []; this.dispR = this.dispMargin ?? .3;
-    if (this.prims.length) {
+    if (this.prims.length && !this.proxy) { // proxy: shapes that only shade the analytic parts
       const lo = [1e9, 1e9, 1e9], hi = [-1e9, -1e9, -1e9];
       for (const P of this.prims) if (!P.sub) { const pts = P.t === 1 ? [[P.a, P.ra], [P.b, P.rb]] : [[P.bc, P.br]]; for (const [c, r] of pts) for (let a = 0; a < 3; a++) { const e = P.t === 0 && !P.m ? P.r[a] : P.t === 3 && !P.m && a === 1 ? P.r : r; lo[a] = Math.min(lo[a], c[a] - e); hi[a] = Math.max(hi[a], c[a] + e); } }
       const pad = this.pad ?? .06 * Math.max(...sub(hi, lo)); for (let a = 0; a < 3; a++) { lo[a] -= pad; hi[a] += pad; } if (this.floor !== undefined) lo[1] = Math.max(lo[1], this.floor);

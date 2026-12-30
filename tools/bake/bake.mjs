@@ -4,8 +4,8 @@ import { writeFileSync, mkdirSync, readFileSync, existsSync } from 'node:fs';
 import { cpus } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { Model, pack } from './lib.mjs';
-const mods = ['fauna', 'flora', 'props', 'gear'];
-const load = async () => { const all = {}; for (const f of mods) if (existsSync(new URL(f + '.mjs', import.meta.url))) for (const [k, fn] of Object.entries((await import(`./${f}.mjs`)).default)) all[k] = { fn, kind: f }; return all; };
+const mods = ['fauna', 'cave_fauna', 'flora', 'cave_flora', 'props', 'cave_props', 'gear'];
+const load = async () => { const all = {}; for (const f of mods) if (existsSync(new URL(f + '.mjs', import.meta.url))) for (const [k, fn] of Object.entries((await import(`./${f}.mjs`)).default)) all[k] = { fn, kind: f.replace('cave_', '') }; return all; };
 const out = fileURLToPath(new URL('../../public/assets/', import.meta.url)), cache = fileURLToPath(new URL('../../node_modules/.bake/', import.meta.url));
 if (isMainThread) {
   const all = await load(), pats = process.argv.slice(2), ids = Object.keys(all), todo = ids.filter(i => !pats.length || pats.some(p => i.startsWith(p) || all[i].kind === p) || !existsSync(cache + i + '.json'));

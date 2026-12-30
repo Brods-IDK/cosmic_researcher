@@ -1,4 +1,4 @@
-// 38 flora and 38 fauna.
+// 48 flora and 48 fauna: 38 of each live on the surface, 10 of each only in caves.
 // Row: id | name | rarity | hostile (0/1) | diet | adaptations | areas | description | stats
 const row = (id, name, rarity, hostile, diet, adapt, areas, desc, s = {}) => ({ id, name, rarity, hostile: !!hostile, diet, adapt, areas: areas.split(' '), desc, ...s });
 const [r, u, i, st, sy, an] = ['regular', 'unusual', 'irregular', 'strange', 'system', 'anomaly'];
@@ -47,6 +47,18 @@ export const FLORA = [
 
   row('rememberer', 'The Flower That Remembers', an, 0, 'Memories', 'Exists slightly before it is seen', 'unfinished meadow court stump', 'You have already scanned this. You were so happy about it. You are about to be again.'),
   row('singularity', 'Singularity Blossom', an, 1, 'Eats Fauna, Flora, light', 'Event horizon in place of a stamen', 'unfinished geode choir shoals', 'A flower with a hole in it. The hole is older than the flower, and hungrier.', { hp: 260, dmg: 26, reach: 3.2 }),
+
+  // ---- only found in caves
+  row('palecap', 'Palecap', r, 0, 'Dead matter', 'Clear flesh, since nothing here can see it', 'dripstone glowgrotto undercroft sunlesslake basement', 'Grew up without light and never saw the point of colour. Blushes slightly when scanned.'),
+  row('dripcup', 'Dripcup', r, 0, 'Dissolved minerals', 'Stone petals catch every falling drop', 'dripstone sunlesslake cathedral magmavein', 'Half flower, half plumbing. The drip you can hear is always from the next one along.'),
+  row('lampmoss', 'Lampmoss', r, 0, 'Chemicals in bare rock', 'Glowing beads draw in grazers that spread it', 'dripstone glowgrotto undercroft enginedeep basement', 'The first miners followed it in. It has been trying to lead somebody out ever since.'),
+  row('rootveil', 'Rootveil', r, 0, 'Whatever falls down the cracks', 'Hangs from its own arch to reach both floor and roof', 'undercroft dripstone glowgrotto enginedeep', 'The underside of a forest that is not there. Tug a root and something far above says ow.'),
+  row('stalagbite', 'Stalagbite', u, 1, 'Eats Fauna', 'Looks exactly like a stalagmite until it opens', 'dripstone sunlesslake cathedral undercroft', 'Count the stalagmites on the way in. Count them again on the way out. Compare.', { hp: 70, dmg: 12, reach: 2.1 }),
+  row('ghostorchid', 'Ghost Orchid', u, 0, 'Lives on its neighbours', 'No leaves, so nothing knows it is a plant', 'glowgrotto undercroft sunlesslake basement', 'Floats at the edge of the lamp. It is attached to something. You will not find out what.'),
+  row('orecoral', 'Orecoral', i, 0, 'Metal in the groundwater', 'Plates its own branches in copper and gold', 'enginedeep magmavein cathedral dripstone', 'Worth a fortune, and knows it. Grows locks.'),
+  row('magmabulb', 'Magma Bulb', i, 0, 'Heat', 'Basalt husk keeps the molten core from setting', 'magmavein enginedeep', 'Do not water it. Someone will ask. The answer is steam.'),
+  row('abyssanemone', 'Abyss Anemone', st, 1, 'Eats Fauna', 'Blind, and tastes the air instead', 'sunlesslake glowgrotto magmavein cathedral', 'Waves hello with sixteen arms. One of them is a mouth, and it is not the one you were watching.', { hp: 150, dmg: 20, reach: 2.6 }),
+  row('heartdeep', 'Heart of the Deep', sy, 0, 'The turning of the planet', 'Beats once for each day on the surface', 'cathedral magmavein enginedeep basement', 'The oldest living thing on any world it is found on. Every flower above grew from something it dreamed.'),
 ];
 
 export const FAUNA = [
@@ -93,11 +105,23 @@ export const FAUNA = [
 
   row('echocat', 'Echo of a Cat', an, 0, 'Eats nothing, begs anyway', 'Is in several places at once', 'unfinished orchard meadow court', 'By every test, an ordinary house cat. There is no ship logged. It would like to be let in. Now out.', { hp: 90, spd: 2.6 }),
   row('observer', 'The Observer', an, 1, 'Eats attention', 'Cannot be approached unseen', 'unfinished observatory court shoals', 'It was scanning you first. Check your storage. There may be an entry with your name on it.', { hp: 360, spd: 2.0, dmg: 30, hover: 2.2, ranged: 7 }),
+
+  // ---- only found in caves
+  row('blindnewt', 'Blind Newt', r, 0, 'Eats tiny Fauna', 'Feathery gills feel every ripple', 'dripstone sunlesslake glowgrotto basement', 'No eyes, permanent smile. Has correctly concluded that it is not missing much.', { hp: 25, spd: 1.4 }),
+  row('glowgrub', 'Glowgrub', r, 0, 'Eats Flora', 'Lights up when touched to startle hunters', 'glowgrotto undercroft dripstone enginedeep', 'Will be something else one day. Has not been told what, and is nervous about it.', { hp: 20, spd: .8 }),
+  row('drapebat', 'Drapebat', r, 0, 'Eats airborne Fauna', 'Hears the shape of a room', 'dripstone glowgrotto cathedral basement enginedeep', 'Wears its wings like a borrowed coat. Can hear you thinking about ducking.', { hp: 20, spd: 2.6, hover: 2.3 }),
+  row('stonelouse', 'Stonelouse', r, 0, 'Eats dead matter', 'Rolls into a ball no jaw can open', 'dripstone magmavein undercroft enginedeep basement', 'Forty centimetres of armour around one single, ordinary worry.', { hp: 45, spd: 1.1 }),
+  row('lurespider', 'Lure Spider', u, 1, 'Eats Fauna', 'Dangles a light to bring prey to it', 'glowgrotto dripstone sunlesslake undercroft', 'You saw a small friendly lamp and walked towards it. It is very grateful that you did.', { hp: 75, spd: 3.2, dmg: 13 }),
+  row('starnose', 'Starnose Digger', u, 0, 'Eats small Fauna', 'Star-shaped nose reads the soil by touch', 'undercroft dripstone enginedeep magmavein', 'Shakes hands with its face. It is considered rude to refuse.', { hp: 60, spd: 1.7 }),
+  row('geodecrab', 'Geode Crab', i, 0, 'Eats minerals', 'Cracked-open geode for a shell', 'cathedral dripstone magmavein sunlesslake', 'Plain as gravel from the front. Turns round only for people it trusts.', { hp: 110, spd: 1.0 }),
+  row('echohound', 'Echo Hound', i, 1, 'Eats Fauna', 'Eyeless. Hunts by the sound that comes back', 'cathedral dripstone enginedeep basement undercroft', 'Barks once, then listens. If you hear the second bark, it has finished measuring you.', { hp: 135, spd: 4.4, dmg: 18 }),
+  row('deepwyrm', 'Deepwyrm', st, 1, 'Eats Fauna and stone', 'Drill-plated head bores through crust', 'magmavein enginedeep sunlesslake cathedral', 'These tunnels were not made by water.', { hp: 230, spd: 2.8, dmg: 24 }),
+  row('lanternkeeper', 'The Lantern Keeper', sy, 0, 'Eats the dark', 'Weighs less than its own light', 'basement cathedral glowgrotto sunlesslake', 'Walks the caves on every world at once, relighting what went out. It nodded at you. Nobody has explained that.', { hp: 240, spd: 1.4, hover: 1.1 }),
 ];
-import { AREAS } from './areas.js';
+import { AREAS, CAVES } from './areas.js';
 import { RARITIES } from './config.js';
 export const RAR = Object.fromEntries(RARITIES.map((x, n) => [x.id, { ...x, rank: n }]));
 export const SPECIES = {};
 for (const f of FLORA) { f.kind = 'flora'; SPECIES[f.id] = f; }
 for (const f of FAUNA) { f.kind = 'fauna'; SPECIES[f.id] = f; }
-for (const a of AREAS) { a.kind = 'area'; SPECIES[a.id] = a; }
+for (const a of [...AREAS, ...CAVES]) { a.kind = 'area'; SPECIES[a.id] = a; }

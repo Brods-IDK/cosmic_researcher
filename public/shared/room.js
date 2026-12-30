@@ -1,6 +1,6 @@
 // The authoritative game: launch pads, runs, votes, timers, creature AI and research payouts.
 // Knows nothing about sockets. `send(pid, msg)` is supplied by the server, or by the browser in solo play.
-import { TIMES, SHIP_CAPACITY, ROOM_CAPACITY, WEAPONS } from './config.js';
+import { TIMES, SHIP_CAPACITY, ROOM_CAPACITY, WEAPONS, SLOTS, HEAL_REACH } from './config.js';
 import { SPECIES } from './species.js';
 import { generatePlanet, planetInfo } from './planet.js';
 
@@ -16,9 +16,9 @@ export class Room {
   get full() { return this.players.size >= ROOM_CAPACITY; }
   all(m, zone, except) { for (const p of this.players.values()) if ((!zone || p.zone === zone) && p.id !== except) this.send(p.id, m); }
   pub(p) { return { id: p.id, name: p.name, look: p.look, zone: p.zone, alive: p.alive }; }
-  look(l = {}) { return { colors: [0, 1, 2].map(i => hex(l.colors?.[i])), head: clean(l.head, 16), face: clean(l.face, 16), body: clean(l.body, 16) }; }
+  look(l = {}) { return { colors: [0, 1, 2].map(i => hex(l.colors?.[i])), head: clean(l.head, 16), face: clean(l.face, 16), body: clean(l.body, 16), gear: SLOTS.map((s, i) => WEAPONS[l.gear?.[i]]?.slot === s.id ? l.gear[i] : null) }; }
   join(id, d = {}) {
-    const p = { id, name: clean(d.name, 14) || 'Cosmidi', look: this.look(d.look), zone: 'hub', pose: null, pad: -1, alive: true, ship: true, cap: 6, research: [], done: new Set(), regen: 0, regenCap: 2, x: 0, y: 1, z: 0 }; this.players.set(id, p);
+    const p = { id, name: clean(d.name, 14) || 'Cosmidi', look: this.look(d.look), zone: 'hub', pose: null, pad: -1, alive: true, ship: true, cap: 6, research: [], done: new Set(), healed: {}, regen: 0, regenCap: 2, x: 0, y: 1, z: 0 }; this.players.set(id, p);
     this.send(id, { t: 'welcome', id, code: this.code, public: this.isPublic, players: [...this.players.values()].map(q => this.pub(q)), pads: this.padState() }); this.all({ t: 'join', p: this.pub(p) }, null, id);
   }
   leave(id) { const p = this.players.get(id); if (!p) return; this.exitRun(p); this.pads.forEach(d => d.in.delete(id)); this.players.delete(id); this.all({ t: 'left', id }); }
@@ -29,7 +29,7 @@ export class Room {
   onMessage(id, m) {
     const p = this.players.get(id); if (!p || !m || typeof m !== 'object') return; const run = this.runOf(p), W = run?.world;
     switch (m.t) {
-      case 'pose': if (!Array.isArray(m.d) || m.d.length > 40 || !m.d.every(Number.isFinite)) return; p.pose = m.d; p.x = m.d[0]; p.y = m.d[1]; p.z = m.d[2]; if (run) p.ship = inShip(p.x, p.y, p.z); break;
+      case 'pose': if (!Array.isArray(m.d) || m.d.length > 40 || !m.d.every(Number.isFinite)) return; p.pose = m.d; p.x = m.d[0]; p.y = m.d[1]; p.z = m.d[2]; if (run) { p.ship = inShip(p.x, p.y, p.z); p.cave = run.planet && run.world ? run.planet.under(p.x, p.y, p.z)?.cave.i : undefined; } break;
       case 'look': p.look = this.look(m.look); p.name = clean(m.name, 14) || p.name; this.all({ t: 'look', id, name: p.name, look: p.look }); break;
       case 'loadout': p.cap = Math.min(99, Math.max(1, m.cap | 0)); p.regenCap = Math.min(12, Math.max(0, m.regen | 0)); break;
       case 'pad': { if (p.zone !== 'hub') return; const i = Number.isInteger(m.i) && m.i >= 0 && m.i < 3 ? m.i : -1; if (i === p.pad) return; this.pads[p.pad]?.in.delete(id); p.pad = -1; const d = this.pads[i]; if (d && d.away <= 0) { if (d.in.size >= SHIP_CAPACITY) { this.send(id, { t: 'full', i }); return; } d.in.add(id); p.pad = i; if (d.t === null) d.t = this.T.liftoff; } this.all({ t: 'pads', pads: this.padState() }, 'hub'); break; }
@@ -47,7 +47,11 @@ export class Room {
         const e = W.get(m.id); if (!e) return; if (m.p === 'water' && e.kind === 'flora' && e.st === 'dry') { e.st = 'ok'; e.hp = e.max; this.runAll(run, { t: 'ent', id: e.id, st: 'ok', fx: 'water' }); } if (m.p === 'fire' && e.kind === 'barrier' && !e.burnt) { e.burnt = true; this.runAll(run, { t: 'ent', id: e.id, st: 'burnt', fx: 'fire' }); } break;
       }
       case 'hit': { // weapons only ever affect hostile flora and fauna
-        if (run?.phase !== 'survey' || !p.alive) return; const e = W.get(m.id), s = e && SPECIES[e.sp]; if (!s?.hostile || e.st !== 'ok') return; const d = Math.min(WEAPONS.rifle.dmg * 2.5, Math.max(0, +m.d || 0)); e.hp -= d; e.mad = id; e.asleep = false; if (e.hp <= 0) { e.st = e.kind === 'flora' ? 'dry' : 'dead'; this.runAll(run, { t: 'ent', id: e.id, st: e.st, fx: 'kill' }); } else this.runAll(run, { t: 'hp', id: e.id, h: r2(e.hp / e.max) }); break;
+        if (run?.phase !== 'survey' || !p.alive) return; const e = W.get(m.id), s = e && SPECIES[e.sp]; if (!s?.hostile || e.st !== 'ok') return; const d = Math.min(WEAPONS.rifle.dmg * 2.5, Math.max(0, +m.d || 0)); e.hp -= d; e.mad = id; e.asleep = false; const B = WEAPONS.bat; if (m.k === 'bat' && e.hp > 0 && this.now - (p.batAt ?? -99) >= B.cooldown - .25) { p.batAt = this.now; e.stun = B.stun; e.wind = 0; e.act = 0; e.v = 0; this.runAll(run, { t: 'stun', id: e.id, s: B.stun }); } if (e.hp <= 0) { e.st = e.kind === 'flora' ? 'dry' : 'dead'; this.runAll(run, { t: 'ent', id: e.id, st: e.st, fx: 'kill' }); } else this.runAll(run, { t: 'hp', id: e.id, h: r2(e.hp / e.max) }); break;
+      }
+      case 'heal': { // bandages and medkits: on yourself or on a teammate within reach
+        const w = Object.hasOwn(WEAPONS, m.k) ? WEAPONS[m.k] : null, q = this.players.get(m.id); if (!w?.heal || run?.phase !== 'survey' || !p.alive || !q?.alive || q.zone !== p.zone || (p.healed[m.k] ?? 0) >= w.uses || Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) > HEAL_REACH + 1.5) return;
+        p.healed[m.k] = (p.healed[m.k] ?? 0) + 1; this.runAll(run, { t: 'heal', id: q.id, by: id, k: m.k, hp: w.heal, used: p.healed[m.k] }); break;
       }
       case 'dead': if (run && p.alive) this.kill(run, p, m.why); break;
       case 'home': if (run) { this.exitRun(p); this.setZone(p, 'hub', { why: 'home' }); p.alive = true; } break;
@@ -72,9 +76,9 @@ export class Room {
     run.planet = generatePlanet(run.options[i].seed, run.depth); this.phase(run, 'travel', this.T.travel, { seed: run.options[i].seed, pick: i, tie: w.length > 1 && top > 0, random: top === 0 });
   }
   land(run) {
-    const P = run.planet, W = run.world = new Map(); P.areas.forEach(a => W.set(a.id, { ...a, kind: 'area', sp: a.type, st: 'ok' })); P.flora.forEach(f => W.set(f.id, { ...f, kind: 'flora', cd: 1 })); P.barriers.forEach(b => W.set(b.id, { ...b, kind: 'barrier' }));
-    P.fauna.forEach(f => { const s = SPECIES[f.sp], h = P.areas.find(a => a.id === f.home); W.set(f.id, { ...f, kind: 'fauna', hx: h.x, hz: h.z, hr: h.r, tx: f.x, tz: f.z, wait: this.rnd() * 4, cd: 1, v: 0, act: 0, asleep: !!s.ambush }); });
-    run.fauna = [...W.values()].filter(e => e.kind === 'fauna'); run.biters = [...W.values()].filter(e => e.kind === 'flora' && SPECIES[e.sp].hostile); run.warned = new Set(); for (const id of run.players) { const p = this.players.get(id); p.done.clear(); p.research = []; p.regen = 0; } this.phase(run, 'survey', this.T.survey);
+    const P = run.planet, W = run.world = new Map(); [...P.areas, ...P.halls].forEach(a => W.set(a.id, { ...a, kind: 'area', sp: a.type, st: 'ok' })); P.flora.forEach(f => W.set(f.id, { ...f, kind: 'flora', cd: 1 })); P.barriers.forEach(b => W.set(b.id, { ...b, kind: 'barrier' }));
+    P.fauna.forEach(f => { const s = SPECIES[f.sp], h = [...P.areas, ...P.halls].find(a => a.id === f.home); W.set(f.id, { ...f, kind: 'fauna', hx: h.x, hz: h.z, hr: h.r, tx: f.x, tz: f.z, wait: this.rnd() * 4, cd: 1, v: 0, act: 0, asleep: !!s.ambush }); });
+    run.fauna = [...W.values()].filter(e => e.kind === 'fauna'); run.biters = [...W.values()].filter(e => e.kind === 'flora' && SPECIES[e.sp].hostile); run.warned = new Set(); for (const id of run.players) { const p = this.players.get(id); p.done.clear(); p.research = []; p.regen = 0; p.healed = {}; p.batAt = -99; p.cave = undefined; } this.phase(run, 'survey', this.T.survey);
   }
   depart(run) {
     run.world = null; for (const id of [...run.players]) { const p = this.players.get(id); if (p.alive && !p.ship) this.kill(run, p, 'left'); if (p.alive) { this.send(id, { t: 'payout', items: p.research, planet: run.planet.name }); p.research = []; } else { this.exitRun(p); this.setZone(p, 'hub', { why: 'died' }); p.alive = true; } }
@@ -99,17 +103,17 @@ export class Room {
     if (run.phase === 'vote') this.endVote(run); else if (run.phase === 'travel') this.land(run); else if (run.phase === 'survey') this.depart(run); else if (run.phase === 'depart') { run.picked.clear(); this.phase(run, 'cards', this.T.cards); } else if (run.phase === 'cards') this.toVote(run);
   }
   tickWorld(run, dt, live) {
-    const P = run.planet, targets = live.filter(p => !p.ship && p.pose), near = (x, z, r) => { let b = null, bd = r; for (const p of targets) { const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return [b, bd]; };
-    const strike = (e, s, reach) => { e.cd -= dt; if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { const p = this.players.get(e.aim); if (p?.alive && !p.ship && p.zone === run.id && Math.hypot(p.x - e.x, p.z - e.z) < reach * 1.25 && Math.abs(p.y - e.y - (e.lift ?? 0) - .5) < reach + 1.2) this.send(p.id, { t: 'hurt', d: s.dmg, x: r2(e.x), z: r2(e.z), sp: e.sp }); e.act = 0; e.cd = s.ranged ? 2.4 : 1.35; } return true; } return false; };
-    for (const e of run.biters) { if (e.st !== 'ok') continue; const s = SPECIES[e.sp]; if (strike(e, s, s.reach) || e.cd > 0) continue; const [p] = near(e.x, e.z, s.reach); if (p) { e.wind = s.ranged ? .9 : .45; e.aim = p.id; this.runAll(run, { t: 'bite', id: e.id, at: p.id, r: s.ranged ? 1 : 0 }); } }
+    const P = run.planet, targets = live.filter(p => !p.ship && p.pose), near = (x, z, r, cave) => { let b = null, bd = r; for (const p of targets) { if (p.cave !== cave) continue; const d = Math.hypot(p.x - x, p.z - z); if (d < bd) { bd = d; b = p; } } return [b, bd]; };
+    const strike = (e, s, reach) => { e.cd -= dt; if (e.wind > 0) { e.wind -= dt; if (e.wind <= 0) { const p = this.players.get(e.aim); if (p?.alive && !p.ship && p.zone === run.id && p.cave === e.cave && Math.hypot(p.x - e.x, p.z - e.z) < reach * 1.25 && Math.abs(p.y - e.y - (e.lift ?? 0) - .5) < reach + 1.2) this.send(p.id, { t: 'hurt', d: s.dmg, x: r2(e.x), z: r2(e.z), sp: e.sp }); e.act = 0; e.cd = s.ranged ? 2.4 : 1.35; } return true; } return false; };
+    for (const e of run.biters) { if (e.st !== 'ok') continue; if (e.stun > 0) { e.stun -= dt; continue; } const s = SPECIES[e.sp]; if (strike(e, s, s.reach) || e.cd > 0) continue; const [p] = near(e.x, e.z, s.reach, e.cave); if (p) { e.wind = s.ranged ? .9 : .45; e.aim = p.id; this.runAll(run, { t: 'bite', id: e.id, at: p.id, r: s.ranged ? 1 : 0 }); } }
     for (const e of run.fauna) {
-      if (e.st !== 'ok') { e.v = 0; e.act = 0; continue; } const s = SPECIES[e.sp], size = Math.sqrt(e.max) * .045; let goal = null, sp = s.spd * .38; const reach = (typeof s.ranged === 'number' ? s.ranged : 1.05 + size);
-      if (s.hostile) { const [p, d] = near(e.x, e.z, e.asleep ? 3.2 : e.mad ? 26 : 10.5); if (p) { e.asleep = false; if (strike(e, s, reach)) { e.v = 0; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); this.settle(run, e, s, dt); continue; } if (d < reach) { if (e.cd <= 0) { e.wind = s.ranged ? .8 : .4; e.aim = p.id; e.act = 1; } goal = d < reach * .6 ? null : [p.x, p.z]; sp = s.spd * .3; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); } else if (Math.hypot(e.x - e.hx, e.z - e.hz) < e.hr + 16) { goal = [p.x, p.z]; sp = s.spd; } } else { e.wind = 0; e.act = 0; if (e.asleep) { e.v = 0; continue; } } }
+      if (e.st !== 'ok') { e.v = 0; e.act = 0; e.stun = 0; continue; } if (e.stun > 0) { e.stun -= dt; e.v = 0; e.act = 0; continue; } const s = SPECIES[e.sp], den = e.cave === undefined ? null : P.caves[e.cave], size = Math.sqrt(e.max) * .045; let goal = null, sp = s.spd * .38; const reach = (typeof s.ranged === 'number' ? s.ranged : 1.05 + size);
+      if (s.hostile) { const [p, d] = near(e.x, e.z, e.asleep ? 3.2 : e.mad ? 26 : 10.5, e.cave); if (p) { e.asleep = false; if (strike(e, s, reach)) { e.v = 0; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); this.settle(run, e, s, dt); continue; } if (d < reach) { if (e.cd <= 0) { e.wind = s.ranged ? .8 : .4; e.aim = p.id; e.act = 1; } goal = d < reach * .6 ? null : [p.x, p.z]; sp = s.spd * .3; e.yaw = Math.atan2(p.x - e.x, p.z - e.z); } else if (Math.hypot(e.x - e.hx, e.z - e.hz) < e.hr + 16) { goal = [p.x, p.z]; sp = s.spd; } } else { e.wind = 0; e.act = 0; if (e.asleep) { e.v = 0; continue; } } }
       if (!goal) { if (e.wait > 0) { e.wait -= dt; e.v *= .8; this.settle(run, e, s, dt); continue; } goal = [e.tx, e.tz]; if (Math.hypot(e.tx - e.x, e.tz - e.z) < .6 || (e.stuck ?? 0) > 1.5) { const a = this.rnd() * 6.283, d = this.rnd() * e.hr * .85; e.tx = e.hx + Math.cos(a) * d; e.tz = e.hz + Math.sin(a) * d; e.wait = 1 + this.rnd() * 5; e.stuck = 0; continue; } }
       const dx = goal[0] - e.x, dz = goal[1] - e.z, want = Math.atan2(dx, dz); let dy = want - e.yaw; dy = Math.atan2(Math.sin(dy), Math.cos(dy)); e.yaw += Math.max(-1, Math.min(1, dy)) * Math.min(1, dt * 5); const k = sp * dt * Math.max(.15, Math.cos(dy)); let x = e.x + Math.sin(e.yaw) * k, z = e.z + Math.cos(e.yaw) * k;
-      const sh = Math.hypot(x, z); if (sh < SAFE + .5) { x *= (SAFE + .5) / (sh || 1); z *= (SAFE + .5) / (sh || 1); } if (!s.hover) for (const o of P.solid) { if (Math.abs(o.x - x) > 6 || Math.abs(o.z - z) > 6) continue; const d = Math.hypot(x - o.x, z - o.z), m = o.r * .8 + .3 + size * .3; if (d < m && d > .001) { x = o.x + (x - o.x) / d * m; z = o.z + (z - o.z) / d * m; } }
-      const moved = Math.hypot(x - e.x, z - e.z); e.stuck = moved < k * .3 ? (e.stuck ?? 0) + dt : 0; e.x = x; e.z = z; e.v = Math.min(1, sp / s.spd * 1.0) * (moved > 1e-4 ? 1 : 0); this.settle(run, e, s, dt);
+      const sh = Math.hypot(x, z); if (!den && sh < SAFE + .5) { x *= (SAFE + .5) / (sh || 1); z *= (SAFE + .5) / (sh || 1); } if (!s.hover) for (const o of den ? den.solid : P.solid) { if (o.door) continue; if (Math.abs(o.x - x) > 6 || Math.abs(o.z - z) > 6) continue; const d = Math.hypot(x - o.x, z - o.z), m = o.r * .8 + .3 + size * .3; if (d < m && d > .001) { x = o.x + (x - o.x) / d * m; z = o.z + (z - o.z) / d * m; } }
+      if (den && den.col(x, z).d < .9 + size * .5) { x = e.x; z = e.z; } const moved = Math.hypot(x - e.x, z - e.z); e.stuck = moved < k * .3 ? (e.stuck ?? 0) + dt : 0; e.x = x; e.z = z; e.v = Math.min(1, sp / s.spd * 1.0) * (moved > 1e-4 ? 1 : 0); this.settle(run, e, s, dt);
     }
   }
-  settle(run, e, s, dt) { const g = run.planet.height(e.x, e.z), hop = s.hop && e.v > .05 ? Math.abs(Math.sin(this.now * 7 + e.x)) * .22 : 0; e.lift = s.hover ?? 0; const y = g + (s.hover ?? 0) + hop; e.y += (y - e.y) * Math.min(1, dt * (s.hover ? 2.5 : 14)); }
+  settle(run, e, s, dt) { const g = run.planet.ground(e), hop = s.hop && e.v > .05 ? Math.abs(Math.sin(this.now * 7 + e.x)) * .22 : 0; e.lift = s.hover ?? 0; const y = g + (s.hover ?? 0) + hop; e.y += (y - e.y) * Math.min(1, dt * (s.hover ? 2.5 : 14)); }
 }

@@ -89,4 +89,41 @@ export const AREAS = [
     ground: ['#20222c', '#ff4f9a', '#0c0d12'], cover: ['cube', '#ff4f9a', '#f4f4ff', .7], landmark: 'lm_unfinished', grid: true,
     h: (x, z, r, n) => Math.round(n(Math.round(x / 3) * .3, Math.round(z / 3) * .3) * 3) * .5, props: [['prop_cubes', 13, .7, 1.8, .3, .95]] },
 ];
-export const AREA = Object.fromEntries(AREAS.map(a => [a.id, a]));
+
+// The 8 cave areas, found in the cave systems under a planet's crust. `H` is the height of the hall, `lamp` the colour that lights it.
+export const CAVES = [
+  { id: 'dripstone', name: 'Dripstone Gallery', rarity: 'regular', hostile: 'Mostly safe', climate: 'Cool, dripping',
+    desc: 'Stone icicles and stone candles, growing towards each other for a million years. A few have just met.',
+    ground: ['#8a7a66', '#b09a7c', '#5a4e44'], cover: ['pebble', '#a89478', '#d8c8a8', .5], landmark: 'lm_dripstone', H: 7.6, lamp: '#ffd9a0', fog: '#2a2018',
+    h: (x, z, r, n) => n(x * .12, z * .12) * .8, props: [['cv_mite', 9, .7, 1.5, .4, .92], ['cv_tite', 13, .8, 1.6, .1, .85], ['cv_column', 4, .8, 1.1, .45, .8], ['prop_rock_b', 3, .5, .9, .4, .9]] },
+  { id: 'glowgrotto', name: 'Glowworm Grotto', rarity: 'regular', hostile: 'Ambushers', climate: 'Still, damp',
+    desc: 'Ten thousand small lights on silk threads, pretending to be the night sky. Moths believe it. So will you.',
+    ground: ['#2f4a52', '#466a6a', '#22323c'], cover: ['shroom', '#5affd8', '#a0f0ff', .3], landmark: 'lm_glowgrotto', H: 7.2, lamp: '#7af0ff', fog: '#07202a',
+    h: (x, z, r, n) => -1.0 * (1 - sm(.1, .7, R(x, z) / r)) + n(x * .15, z * .15) * .5, props: [['cv_worms', 18, .8, 1.5, .05, .85], ['cv_mite', 5, .5, 1.0, .5, .92], ['prop_rock_a', 5, .5, 1.1, .4, .9]] },
+  { id: 'undercroft', name: 'Mycelium Undercroft', rarity: 'unusual', hostile: 'Some biters', climate: 'Warm, musty',
+    desc: 'One mushroom, four kilometres wide. These are its fingertips. It noticed you on the way down.',
+    ground: ['#4a3352', '#6e4a72', '#33263e'], cover: ['shroom', '#ff9ad8', '#c08aff', .55], landmark: 'lm_undercroft', H: 8.2, lamp: '#e0a0ff', fog: '#1e0f2a',
+    h: (x, z, r, n) => n(x * .14, z * .14) * 1.1, props: [['prop_bigshroom_b', 7, .6, 1.15, .4, .9], ['prop_bigshroom', 4, .5, .9, .4, .9], ['cv_roots', 9, .8, 1.4, .1, .85]] },
+  { id: 'sunlesslake', name: 'The Sunless Lake', rarity: 'unusual', hostile: 'Things below', climate: 'Cold, silent',
+    desc: 'Black water that has never once seen the sky. Drop a pebble in and the ripples arrive before the splash.',
+    ground: ['#3f4c5c', '#5e7080', '#2a323e'], cover: ['pebble', '#7a94a8', '#b8d0dc', .6], landmark: 'lm_sunlesslake', H: 7.8, lamp: '#8ac8ff', fog: '#08141f', water: -.5, waterColor: '#1f6f98',
+    h: (x, z, r, n) => { const d = R(x, z) / r; return -1.5 * sm(.22, .4, d) * (1 - sm(.55, .8, d)) + n(x * .2, z * .2) * .25; }, props: [['cv_tite', 11, .7, 1.4, .1, .8], ['cv_mite', 5, .5, 1.0, .75, .92], ['prop_coral_b', 5, .5, .9, .7, .9]] },
+  { id: 'magmavein', name: 'Magma Vein', rarity: 'irregular', hostile: 'Fire-tempered', climate: 'Scorching',
+    desc: 'The planet has a pulse, and this is where you take it. Eighty beats an hour is considered healthy.',
+    ground: ['#33262a', '#4a3434', '#1c1418'], cover: ['shard', '#ff8a3a', '#ffd06a', .3], landmark: 'lm_magmavein', H: 7.8, lamp: '#ff9a5a', fog: '#260b06', crack: true,
+    h: (x, z, r, n) => n(x * .16, z * .16) * 1.0, props: [['prop_basalt', 9, .6, 1.2, .45, .92], ['cv_tite', 9, .7, 1.4, .1, .8], ['prop_rock_b', 5, .6, 1.2, .4, .9]] },
+  { id: 'cathedral', name: 'Crystal Cathedral', rarity: 'strange', hostile: 'Sharp', climate: 'Dry, humming',
+    desc: 'Crystal beams as thick as trees, crossing like the ribs of a church. The echo sings half a verse ahead of you.',
+    ground: ['#6a5a86', '#9484b4', '#453a60'], cover: ['shard', '#c8a8ff', '#ffffff', .6], landmark: 'lm_cathedral', H: 9.0, lamp: '#e6d4ff', fog: '#1a1430',
+    h: (x, z, r, n) => n(x * .12, z * .12) * 1.0, props: [['cv_beam', 11, .7, 1.4, .4, .92], ['prop_crystal', 5, .6, 1.2, .35, .9], ['prop_crystal_b', 4, .6, 1.1, .35, .9]] },
+  { id: 'enginedeep', name: 'The Engine Below', rarity: 'system', hostile: 'Still running', climate: 'Oily, warm',
+    desc: 'A machine the size of a cathedral, buried before the planet had a surface. It is turning something. Slowly.',
+    ground: ['#4a4038', '#6e5c48', '#2c2824'], cover: ['cube', '#e0a04a', '#8a6a44', .22], landmark: 'lm_enginedeep', H: 9.4, lamp: '#ffc07a', fog: '#1f1509',
+    h: (x, z, r, n) => Math.round(n(Math.round(x / 4) * .4, Math.round(z / 4) * .4) * 2) * .25, props: [['cv_gear', 10, .7, 1.4, .45, .92], ['cv_pipe', 8, .8, 1.2, .45, .9], ['prop_rock_b', 3, .5, .9, .4, .9]] },
+  { id: 'basement', name: 'The Basement', rarity: 'anomaly', hostile: 'Do not check', climate: 'Room temperature',
+    desc: 'Carpet, one armchair, a lamp left on. Stairs lead up to a door. There is no house on this planet.',
+    ground: ['#7a5a44', '#9a7656', '#5a4234'], cover: ['pebble', '#c8a078', '#8a6a50', .08], landmark: 'lm_basement', H: 6.8, lamp: '#ffd08a', fog: '#1c120a',
+    h: () => 0, props: [['cv_boxes', 10, .8, 1.2, .5, .92], ['cv_pipe', 5, .8, 1.1, .5, .9], ['prop_pillar', 5, 1.0, 1.3, .5, .85]] },
+];
+for (const c of CAVES) c.cave = true;
+export const AREA = Object.fromEntries([...AREAS, ...CAVES].map(a => [a.id, a]));
