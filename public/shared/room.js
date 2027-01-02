@@ -3,6 +3,7 @@
 import { TIMES, SHIP_CAPACITY, ROOM_CAPACITY, WEAPONS, SLOTS, HEAL_REACH } from './config.js';
 import { SPECIES } from './species.js';
 import { generatePlanet, planetInfo } from './planet.js';
+import { Worlds, cleanPlanet, makerPlanet, applyOp, whyNot } from './maker.js';
 
 const r2 = x => Math.round(x * 100) / 100, clean = (s, n) => String(s ?? '').replace(/[^\p{L}\p{N} _\-'.!]/gu, '').trim().slice(0, n);
 const hex = c => /^#[0-9a-f]{6}$/i.test(c) ? c : '#8a5aff';
@@ -10,8 +11,8 @@ export const SAFE = 6.4; // creatures never come closer to the ship than this
 export const inShip = (x, y, z) => Math.abs(x) < 1.95 && z > -3.6 && z < 3.35 && y > -.4 && y < 3.2;
 
 export class Room {
-  constructor({ code = 'SOLO', send, isPublic = false, times = {}, random = Math.random }) {
-    this.code = code; this.send = send; this.isPublic = isPublic; this.T = { ...TIMES, ...times }; this.rnd = random; this.players = new Map(); this.runs = new Map(); this.pads = [0, 1, 2].map(() => ({ in: new Set(), t: null, away: 0 })); this.nid = 1; this.snapT = 0; this.now = 0;
+  constructor({ code = 'SOLO', send, isPublic = false, times = {}, random = Math.random, worlds = new Worlds() }) {
+    this.worlds = worlds; this.code = code; this.send = send; this.isPublic = isPublic; this.T = { ...TIMES, ...times }; this.rnd = random; this.players = new Map(); this.runs = new Map(); this.pads = [0, 1, 2].map(() => ({ in: new Set(), t: null, away: 0 })); this.nid = 1; this.snapT = 0; this.now = 0;
   }
   get full() { return this.players.size >= ROOM_CAPACITY; }
   all(m, zone, except) { for (const p of this.players.values()) if ((!zone || p.zone === zone) && p.id !== except) this.send(p.id, m); }
@@ -33,6 +34,17 @@ export class Room {
       case 'look': p.look = this.look(m.look); p.name = clean(m.name, 14) || p.name; this.all({ t: 'look', id, name: p.name, look: p.look }); break;
       case 'loadout': p.cap = Math.min(99, Math.max(1, m.cap | 0)); p.regenCap = Math.min(12, Math.max(0, m.regen | 0)); break;
       case 'pad': { if (p.zone !== 'hub') return; const i = Number.isInteger(m.i) && m.i >= 0 && m.i < 3 ? m.i : -1; if (i === p.pad) return; this.pads[p.pad]?.in.delete(id); p.pad = -1; const d = this.pads[i]; if (d && d.away <= 0) { if (d.in.size >= SHIP_CAPACITY) { this.send(id, { t: 'full', i }); return; } d.in.add(id); p.pad = i; if (d.t === null) d.t = this.T.liftoff; } this.all({ t: 'pads', pads: this.padState() }, 'hub'); break; }
+      // ---- planets made by players
+      case 'mine': { // a player's own planet, kept in their browser and shown to everyone while this server knows it
+        if (typeof m.key !== 'string' || m.key.length < 16 || m.key.length > 64) return; const wid = p.wid = this.worlds.idOf(m.key), d = cleanPlanet(m.d), was = this.worlds.get(wid)?.d; if (d) this.worlds.set(wid, d, p.name); else this.worlds.delete(wid); this.send(id, { t: 'mine', id: wid }); const r = this.runs.get('w:' + wid); if (r && this.worlds.get(wid)?.d !== was) for (const q of [...r.players]) { const v = this.players.get(q); d && (d.open || v === p) ? this.visit(v, wid) : this.toHub(v, 'gone'); } break;
+      }
+      case 'worlds': this.send(id, { t: 'worlds', l: this.worlds.list(p.wid).map(w => ({ ...w, here: this.runs.get('w:' + w.id)?.players.size ?? 0 })) }); break;
+      case 'world': if (typeof m.id === 'string' && (!run || run.kind === 'maker')) { const w = this.worlds.get(m.id); if (w && (w.d.open || m.id === p.wid)) this.visit(p, m.id); else this.send(id, { t: 'noworld' }); } break;
+      case 'build': { // only the owner builds
+        if (run?.kind !== 'maker' || run.wid !== p.wid || !m.op || typeof m.op !== 'object') return; const P = run.planet, op = m.op; if ((op.k === 'area' || op.k === 'ent') && !P.slots.has(op.s)) return;
+        if (op.k === 'ent') { const a = P.slots.get(op.s), k = Object.hasOwn(SPECIES, op.sp) ? SPECIES[op.sp].kind : null; if (!k || whyNot(P, k, a, a.x + op.u * a.r, a.z + op.v * a.r)) return; } const r = applyOp(run.d, op); if (!r) return; this.worlds.get(run.wid).at = Date.now(); this.worlds.dirty = true;
+        if (r.k === 'area') P.fill(r.s, r.a); if (r.k === 'clear') { P.fill(r.s, 'hole'); run.fauna = run.fauna.filter(e => e.home !== r.s); } if (r.k === 'del') run.fauna = run.fauna.filter(e => e.id !== r.id); if (r.k === 'ent') { const e = P.entity(r.e); if (SPECIES[e.sp].kind === 'fauna') run.fauna.push(this.creature(P, e)); } this.runAll(run, { t: 'built', r }); break;
+      }
       case 'vote': if (run?.phase === 'vote' && m.i >= 0 && m.i <= 3 && Number.isInteger(m.i)) { run.votes.set(id, m.i); if (run.players.size === 1) run.t = Math.min(run.t, 3); this.runAll(run, { t: 'votes', v: [...run.votes] }); } break;
       case 'card': if (run?.phase === 'cards') { run.picked.add(id); if (run.picked.size >= run.players.size) run.t = Math.min(run.t, 1.5); } break;
       case 'scan': {
@@ -53,11 +65,19 @@ export class Room {
         const w = Object.hasOwn(WEAPONS, m.k) ? WEAPONS[m.k] : null, q = this.players.get(m.id); if (!w?.heal || run?.phase !== 'survey' || !p.alive || !q?.alive || q.zone !== p.zone || (p.healed[m.k] ?? 0) >= w.uses || Math.hypot(q.x - p.x, q.y - p.y, q.z - p.z) > HEAL_REACH + 1.5) return;
         p.healed[m.k] = (p.healed[m.k] ?? 0) + 1; this.runAll(run, { t: 'heal', id: q.id, by: id, k: m.k, hp: w.heal, used: p.healed[m.k] }); break;
       }
-      case 'dead': if (run && p.alive) this.kill(run, p, m.why); break;
+      case 'dead': if (run?.phase === 'survey' && p.alive) this.kill(run, p, m.why); break;
       case 'home': if (run) { this.exitRun(p); this.setZone(p, 'hub', { why: 'home' }); p.alive = true; } break;
       case 'fx': if (JSON.stringify(m).length < 300) this.all({ ...m, id }, p.zone, id); break;
       case 'rtc': if (this.players.has(m.to) && JSON.stringify(m.d ?? null).length < 20000) this.send(m.to, { t: 'rtc', from: id, d: m.d }); break;
     }
+  }
+  creature(P, f, asleep = false) { const h = P.slots?.get(f.home) ?? [...P.areas, ...P.halls].find(a => a.id === f.home); return { ...f, kind: 'fauna', hx: h.x, hz: h.z, hr: h.r, tx: f.x, tz: f.z, wait: this.rnd() * 4, cd: 1, v: 0, act: 0, asleep }; }
+  toHub(p, why) { this.exitRun(p); this.setZone(p, 'hub', { why }); p.alive = true; }
+  // step into a made planet. nothing is hostile there, nothing is researched, and there is no clock
+  visit(p, wid) {
+    const w = this.worlds.get(wid), zone = 'w:' + wid; let run = this.runs.get(zone); const again = run && run.d !== w.d ? [...run.players].filter(i => i !== p.id) : []; if (this.runOf(p) !== run || !run) this.exitRun(p); this.pads.forEach(d => d.in.delete(p.id)); if (again.length || (run && run.d !== w.d)) { this.runs.delete(zone); run = null; }
+    if (!run) { const P = makerPlanet(w.d); run = { id: zone, kind: 'maker', phase: 'maker', wid, d: w.d, planet: P, players: new Set(), votes: new Map(), picked: new Set(), biters: [], world: new Map(), fauna: P.fauna.map(f => this.creature(P, f)) }; this.runs.set(zone, run); }
+    for (const q of [p, ...again.map(i => this.players.get(i))]) { run.players.add(q.id); Object.assign(q, { zone, pose: null, pad: -1, alive: true, ship: false, research: [] }); this.all({ t: 'zone', id: q.id, zone }, null, q.id); this.send(q.id, { t: 'zone', id: q.id, zone, world: { id: wid, by: w.by, mine: q.wid === wid, d: w.d } }); }
   }
   kill(run, p, why) { p.alive = false; p.research = []; this.runAll(run, { t: 'died', id: p.id, why }); }
   exitRun(p) { const run = this.runOf(p); if (!run) return; run.players.delete(p.id); run.votes.delete(p.id); run.picked.delete(p.id); p.research = []; if (!run.players.size) this.runs.delete(run.id); }
@@ -77,7 +97,7 @@ export class Room {
   }
   land(run) {
     const P = run.planet, W = run.world = new Map(); [...P.areas, ...P.halls].forEach(a => W.set(a.id, { ...a, kind: 'area', sp: a.type, st: 'ok' })); P.flora.forEach(f => W.set(f.id, { ...f, kind: 'flora', cd: 1 })); P.barriers.forEach(b => W.set(b.id, { ...b, kind: 'barrier' }));
-    P.fauna.forEach(f => { const s = SPECIES[f.sp], h = [...P.areas, ...P.halls].find(a => a.id === f.home); W.set(f.id, { ...f, kind: 'fauna', hx: h.x, hz: h.z, hr: h.r, tx: f.x, tz: f.z, wait: this.rnd() * 4, cd: 1, v: 0, act: 0, asleep: !!s.ambush }); });
+    P.fauna.forEach(f => W.set(f.id, this.creature(P, f, !!SPECIES[f.sp].ambush)));
     run.fauna = [...W.values()].filter(e => e.kind === 'fauna'); run.biters = [...W.values()].filter(e => e.kind === 'flora' && SPECIES[e.sp].hostile); run.warned = new Set(); for (const id of run.players) { const p = this.players.get(id); p.done.clear(); p.research = []; p.regen = 0; p.healed = {}; p.batAt = -99; p.cave = undefined; } this.phase(run, 'survey', this.T.survey);
   }
   depart(run) {
@@ -89,9 +109,10 @@ export class Room {
     this.pads.forEach((d, i) => { if (d.away > 0) { d.away -= dt; if (d.away <= 0) dirty = true; return; } if (!d.in.size) { if (d.t !== null) { d.t = null; dirty = true; } return; } const a = Math.ceil(d.t); d.t -= dt; if (Math.ceil(d.t) !== a) dirty = true; if (d.t <= 0) { const ids = [...d.in]; d.in.clear(); d.t = null; d.away = 5; dirty = true; this.startRun(ids, i); } });
     if (dirty) this.all({ t: 'pads', pads: this.padState() }, 'hub');
     for (const run of [...this.runs.values()]) this.tickRun(run, dt);
-    this.snapT += dt; if (this.snapT >= .066) { this.snapT = 0; const z = {}; for (const p of this.players.values()) if (p.pose) (z[p.zone] ??= []).push([p.id, ...p.pose]); for (const p of this.players.values()) { const run = this.runOf(p), m = { t: 'snap', p: (z[p.zone] ?? []).filter(a => a[0] !== p.id) }; if (run?.world) m.f = run.fauna.map(e => [e.id, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), e.act, r2(e.v)]); if (m.p.length || m.f) this.send(p.id, m); } }
+    this.snapT += dt; if (this.snapT >= .066) { this.snapT = 0; this.beat = (this.beat ?? 0) + 1; const z = {}; for (const p of this.players.values()) if (p.pose) (z[p.zone] ??= []).push([p.id, ...p.pose]); for (const p of this.players.values()) { const run = this.runOf(p), m = { t: 'snap', p: (z[p.zone] ?? []).filter(a => a[0] !== p.id) }; if (run?.world) m.f = (run.kind === 'maker' ? run.fauna.filter((e, i) => (i + this.beat) % 25 === 0 || ((e.v > .01 || e.was > .01) && Math.hypot(e.x - p.x, e.z - p.z) < 60)) : run.fauna).map(e => [e.id, r2(e.x), r2(e.y), r2(e.z), r2(e.yaw), e.act, r2(e.v)]); if (m.p.length || m.f?.length) this.send(p.id, m); } for (const r of this.runs.values()) if (r.kind === 'maker') for (const e of r.fauna) e.was = e.v; }
   }
   tickRun(run, dt) {
+    if (run.kind === 'maker') return this.tickWorld(run, dt, []);
     const a = Math.ceil(run.t); run.t -= dt; const ps = [...run.players].map(i => this.players.get(i)); if (Math.ceil(run.t) !== a) this.runAll(run, { t: 'clock', s: Math.max(0, Math.ceil(run.t)), in: ps.filter(p => p.alive && p.ship).length, of: ps.filter(p => p.alive).length });
     if (run.phase === 'survey') {
       const el = run.len - run.t, live = ps.filter(p => p.alive); this.tickWorld(run, dt, live); if (!this.runs.has(run.id)) return;

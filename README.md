@@ -47,13 +47,20 @@ Any other host that runs Docker or Node with WebSockets works too. The `Dockerfi
 | Heal | Hold a bandage or medkit on yourself or a teammate and hold its trigger for 1 s | The same with 3 and left mouse. Aim at a teammate to heal them |
 | Press buttons | Poke, or point and pull the trigger | Click |
 | Go home during a run | Panel above the left watch | H twice |
+| Spawner, on your own planet | Tap the left watch to open the index, then point with your right hand and pull the trigger. Left stick turns what you hold | Q opens the index, left mouse places, scroll turns |
 
 Powers are off while your left hand holds something. Guns show a red laser to where they will hit. Cave entrances are boarded up: burn the planks with Fire. The microphone light is in the bottom left corner.
+
+## Planet Maker
+
+Through the door by the big window on the ship. Name a planet, choose its size, sky, time of day and moons, and press **Create Planet**. On your planet, put a Planet Area or Cave Area in any empty hole, on the surface or in a cave, then add up to 10 Flora and 5 Fauna to each. Everything there is friendly, and caves are open. The gate takes you home. Each player has one planet, and **Visit planets** lists everyone else's.
+
+A planet is saved in its maker's browser and sent to the server when they join. The server also keeps a copy in `DATA_DIR` (`.data` by default). Hosts without lasting storage, such as Render's free plan, forget that copy when they restart or go to sleep, and a planet comes back the next time its maker joins.
 
 ## Change things
 
 - `public/shared/config.js`: every price, timer, damage number, upgrade and card.
-- `public/shared/species.js` and `areas.js`: flora, fauna, planet areas and cave areas. `caves.js` shapes the cave systems.
+- `public/shared/species.js` and `areas.js`: flora, fauna, planet areas and cave areas. `caves.js` shapes the cave systems, and `maker.js` holds the rules for planets that players make.
 - `tools/bake/`: the scripts that sculpt the models. `npm run bake` rebuilds them.
 - `npm test`: checks the rules and the server. `npm run preview`: builds a solo copy in `dist/`.
 

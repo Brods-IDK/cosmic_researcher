@@ -5,7 +5,7 @@ const mix = (a, b, t) => a + (b - a) * t, clamp = (x, a = 0, b = 1) => Math.min(
 const h3 = (x, y, z) => { let h = Math.imul(x, 374761393) ^ Math.imul(y, 668265263) ^ Math.imul(z, 1274126177); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967295; };
 const n3 = (x, y, z) => { const X = Math.floor(x), Y = Math.floor(y), Z = Math.floor(z); x -= X; y -= Y; z -= Z; const a = x * x * (3 - 2 * x), b = y * y * (3 - 2 * y), c = z * z * (3 - 2 * z), l = (i, j) => mix(h3(X, Y + i, Z + j), h3(X + 1, Y + i, Z + j), a); return mix(mix(l(0, 0), l(1, 0), b), mix(l(0, 1), l(1, 1), b), c) * 2 - 1; };
 export const SLOPE = .46, TUBE_W = 2.15, TUBE_H = 3.3, RUN = 9; // RUN: length of the open cutting in front of a mouth
-const CUT = 1.8, HILL = 3.4, DISH = new Set(['glowgrotto', 'sunlesslake']); // halls shaped around their middle. the rest are level under the landmark
+const CUT = 1.8, HILL = 3.4, DISH = new Set(['glowgrotto', 'sunlesslake', 'hole']); // halls shaped around their middle. the rest are level under the landmark
 
 export class Cave {
   constructor(i, noise) { this.i = i; this.n = noise; this.tunnels = []; this.halls = []; this.solid = []; }
@@ -38,11 +38,11 @@ export class Cave {
 }
 
 // Finds room for a system. `surf` is the ground without caves, `avoid(x, z, r)` says how crowded a mouth would be.
-export function digCave(i, R, rad, surf, areas, others, noise, type, wantTwo) {
+export function digCave(i, R, rad, surf, areas, others, noise, type, wantTwo, minPad = -99) {
   const inWay = (h, c) => others.some(o => o.halls.some(q => Math.hypot(q.x - h.x, q.z - h.z) < q.r + h.r + 7) || o.tunnels.flat().some(p => Math.hypot(p.x - h.x, p.z - h.z) < h.r + 7) || (c && Math.hypot(o.mouth.x - c.mouth.x, o.mouth.z - c.mouth.z) < 26));
   const low = (x, z, r) => { let m = 1e9; for (let a = 0; a < 12; a++) for (const k of [0, .55, 1]) m = Math.min(m, surf(x + Math.cos(a * .5236) * r * k, z + Math.sin(a * .5236) * r * k)); return m; };
   for (let tr = 0; tr < 600; tr++) {
-    const pad = 9 - tr * .022, a = R() * 6.283, dm = 25 + R() * (rad * .74 - 25), dir = R() * 6.283, turn = (R() < .5 ? -1 : 1) * (.35 + R() * .85), c = new Cave(i, noise), m = c.mouth = { x: Math.cos(a) * dm, z: Math.sin(a) * dm, dx: Math.cos(dir), dz: Math.sin(dir), a: Math.atan2(-Math.cos(dir), -Math.sin(dir)) };
+    const pad = Math.max(minPad, 9 - tr * .022), a = R() * 6.283, dm = 25 + R() * (rad * .74 - 25), dir = R() * 6.283, turn = (R() < .5 ? -1 : 1) * (.35 + R() * .85), c = new Cave(i, noise), m = c.mouth = { x: Math.cos(a) * dm, z: Math.sin(a) * dm, dx: Math.cos(dir), dz: Math.sin(dir), a: Math.atan2(-Math.cos(dir), -Math.sin(dir)) };
     const X = u => m.x + m.dx * u, Z = u => m.z + m.dz * u; if (Math.hypot(X(-RUN - 4), Z(-RUN - 4)) < 15 || Math.hypot(X(6), Z(6)) < 19) continue;
     if (areas.some(q => [-6, 5].some(u => { const d = Math.hypot(q.x - X(u), q.z - Z(u)); return d < (AREA[q.type].water !== undefined ? q.r + 6 : Math.max(11, q.r + pad)); }))) continue;
     m.y0 = surf(X(-RUN), Z(-RUN)); const y1 = surf(m.x, m.z); if (Math.abs(m.y0 - y1) > 1.3) continue; m.y = Math.min(m.y0, y1) - CUT;
